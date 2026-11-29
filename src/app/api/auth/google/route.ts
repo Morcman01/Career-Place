@@ -9,6 +9,9 @@ export async function POST(request: Request) {
         provider: "google",
         options: {
             redirectTo: `${origin}/api/auth/callback`,
+            queryParams: {
+                prompt: "select_account",
+            },
         },
     });
 

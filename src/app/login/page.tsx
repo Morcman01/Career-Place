@@ -35,7 +35,7 @@ function LoginForm() {
                 return;
             }
 
-            window.location.href = "/";
+            window.location.href = data.redirectTo ?? "/";
         } catch {
             setError("Terjadi kesalahan jaringan. Silakan coba lagi.");
             setLoading(false);
