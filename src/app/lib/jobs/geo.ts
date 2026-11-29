@@ -21,6 +21,40 @@ export function calculateDistanceKm(
     return Math.round(EARTH_RADIUS_KM * c * 10) / 10;
 }
 
+export function getBoundingBox(
+    lat: number,
+    lon: number,
+    radiusKm: number
+): {
+    minLat: number;
+    maxLat: number;
+    minLon: number | null;
+    maxLon: number | null;
+} {
+    // Use slight conservative margin (~1%) so Haversine rounding never drops border points
+    const bufferedKm = radiusKm * 1.01 + 0.1;
+    const latDelta = bufferedKm / 110.574;
+    const minLat = Math.max(-90, lat - latDelta);
+    const maxLat = Math.min(90, lat + latDelta);
+
+    const cosLat = Math.cos(toRadians(lat));
+    if (cosLat <= 0.01) {
+        return { minLat, maxLat, minLon: null, maxLon: null };
+    }
+
+    const lonDelta = bufferedKm / (111.32 * cosLat);
+    if (lon - lonDelta < -180 || lon + lonDelta > 180) {
+        return { minLat, maxLat, minLon: null, maxLon: null };
+    }
+
+    return {
+        minLat,
+        maxLat,
+        minLon: lon - lonDelta,
+        maxLon: lon + lonDelta,
+    };
+}
+
 export function normalizeRegion(value: string | null | undefined): string {
     if (!value) return "";
     return value

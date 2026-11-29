@@ -1,3 +1,8 @@
+import {
+    JOB_TYPE_OPTIONS,
+    SALARY_PERIOD_OPTIONS,
+} from "@/app/lib/jobs/constants";
+
 export type CreateJobListingInput = {
     category_id: number | null;
     title: string;
@@ -21,25 +26,36 @@ type ValidationResult =
     | { ok: true; data: CreateJobListingInput }
     | { ok: false; fieldErrors: Record<string, string> };
 
+const ALLOWED_JOB_TYPES = new Set<string>(
+    JOB_TYPE_OPTIONS.map((opt) => opt.value)
+);
+const ALLOWED_SALARY_PERIODS = new Set<string>(
+    SALARY_PERIOD_OPTIONS.map((opt) => opt.value)
+);
+
 function isEmpty(value: unknown): boolean {
-    return value === undefined || value === null || value === "";
+    if (value === undefined || value === null) return true;
+    if (typeof value === "string" && value.trim() === "") return true;
+    return false;
 }
 
 function parseOptionalInt(value: unknown): number | null | "invalid" {
     if (isEmpty(value)) return null;
-    const num = typeof value === "number" ? value : Number(value);
+    if (typeof value !== "number" && typeof value !== "string") return "invalid";
+    const num = typeof value === "number" ? value : Number(value.trim());
     if (!Number.isFinite(num) || !Number.isInteger(num)) return "invalid";
     return num;
 }
 
 function parseOptionalFloat(value: unknown): number | null | "invalid" {
     if (isEmpty(value)) return null;
-    const num = typeof value === "number" ? value : Number(value);
+    if (typeof value !== "number" && typeof value !== "string") return "invalid";
+    const num = typeof value === "number" ? value : Number(value.trim());
     if (!Number.isFinite(num)) return "invalid";
     return num;
 }
 
-function isValidIsoDate(value: string): boolean {
+export function isValidIsoDate(value: string): boolean {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
     const parsed = new Date(`${value}T00:00:00.000Z`);
     if (Number.isNaN(parsed.getTime())) return false;
@@ -57,7 +73,8 @@ export function validateCreateJobListing(
         typeof body.description === "string" ? body.description.trim() : "";
     const rawJobType = body.jobType ?? body.job_type;
     const jobType = typeof rawJobType === "string" ? rawJobType.trim() : "";
-    const province = typeof body.province === "string" ? body.province.trim() : "";
+    const province =
+        typeof body.province === "string" ? body.province.trim() : "";
     const city = typeof body.city === "string" ? body.city.trim() : "";
     const address =
         typeof body.address === "string" && body.address.trim()
@@ -81,6 +98,12 @@ export function validateCreateJobListing(
 
     if (!jobType) {
         fieldErrors.jobType = "Jenis pekerjaan wajib diisi.";
+    } else if (!ALLOWED_JOB_TYPES.has(jobType)) {
+        fieldErrors.jobType = "Jenis pekerjaan tidak valid.";
+    }
+
+    if (salaryPeriod && !ALLOWED_SALARY_PERIODS.has(salaryPeriod)) {
+        fieldErrors.salaryPeriod = "Periode gaji tidak valid.";
     }
 
     if (!province) {
@@ -98,12 +121,14 @@ export function validateCreateJobListing(
 
     const salaryMin = parseOptionalInt(body.salaryMin ?? body.salary_min);
     if (salaryMin === "invalid" || (salaryMin !== null && salaryMin < 0)) {
-        fieldErrors.salaryMin = "Gaji minimum harus berupa angka bulat non-negatif.";
+        fieldErrors.salaryMin =
+            "Gaji minimum harus berupa angka bulat non-negatif.";
     }
 
     const salaryMax = parseOptionalInt(body.salaryMax ?? body.salary_max);
     if (salaryMax === "invalid" || (salaryMax !== null && salaryMax < 0)) {
-        fieldErrors.salaryMax = "Gaji maksimum harus berupa angka bulat non-negatif.";
+        fieldErrors.salaryMax =
+            "Gaji maksimum harus berupa angka bulat non-negatif.";
     }
 
     if (
@@ -119,7 +144,11 @@ export function validateCreateJobListing(
     const parsedWorkers = isEmpty(rawWorkersNeeded)
         ? 1
         : parseOptionalInt(rawWorkersNeeded);
-    if (parsedWorkers === "invalid" || parsedWorkers === null || parsedWorkers < 1) {
+    if (
+        parsedWorkers === "invalid" ||
+        parsedWorkers === null ||
+        parsedWorkers < 1
+    ) {
         fieldErrors.workersNeeded = "Jumlah pekerja dibutuhkan minimal 1.";
     }
 
@@ -136,7 +165,8 @@ export function validateCreateJobListing(
         longitude === "invalid" ||
         (longitude !== null && (longitude < -180 || longitude > 180))
     ) {
-        fieldErrors.longitude = "Longitude harus berada di antara -180 dan 180.";
+        fieldErrors.longitude =
+            "Longitude harus berada di antara -180 dan 180.";
     }
     if (
         latitude !== "invalid" &&
@@ -144,9 +174,11 @@ export function validateCreateJobListing(
         (latitude === null) !== (longitude === null)
     ) {
         if (latitude === null) {
-            fieldErrors.latitude = "Latitude wajib diisi jika longitude diisi.";
+            fieldErrors.latitude =
+                "Latitude wajib diisi jika longitude diisi.";
         } else {
-            fieldErrors.longitude = "Longitude wajib diisi jika latitude diisi.";
+            fieldErrors.longitude =
+                "Longitude wajib diisi jika latitude diisi.";
         }
     }
 
@@ -163,10 +195,14 @@ export function validateCreateJobListing(
     const rawStartDate = body.startDate ?? body.start_date;
     let startDate: string | null = null;
     if (!isEmpty(rawStartDate)) {
-        if (typeof rawStartDate === "string" && isValidIsoDate(rawStartDate.trim())) {
+        if (
+            typeof rawStartDate === "string" &&
+            isValidIsoDate(rawStartDate.trim())
+        ) {
             startDate = rawStartDate.trim();
         } else {
-            fieldErrors.startDate = "Format tanggal mulai tidak valid (YYYY-MM-DD).";
+            fieldErrors.startDate =
+                "Format tanggal mulai tidak valid (YYYY-MM-DD).";
         }
     }
 
@@ -176,7 +212,8 @@ export function validateCreateJobListing(
         if (typeof rawExpiresAt === "string") {
             const parsed = new Date(rawExpiresAt);
             if (Number.isNaN(parsed.getTime())) {
-                fieldErrors.expiresAt = "Format tanggal kedaluwarsa tidak valid.";
+                fieldErrors.expiresAt =
+                    "Format tanggal kedaluwarsa tidak valid.";
             } else if (parsed.getTime() <= Date.now()) {
                 fieldErrors.expiresAt =
                     "Tanggal kedaluwarsa harus di masa depan.";

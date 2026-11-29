@@ -4,12 +4,20 @@ import {
     type JobListingItem,
 } from "@/app/lib/jobs/constants";
 
+const rupiahFormatter = new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+});
+
+const shortDateFormatter = new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+});
+
 function formatRupiah(amount: number): string {
-    return new Intl.NumberFormat("id-ID", {
-        style: "currency",
-        currency: "IDR",
-        maximumFractionDigits: 0,
-    }).format(amount);
+    return rupiahFormatter.format(amount);
 }
 
 function formatSalary(job: JobListingItem): string {
@@ -32,26 +40,22 @@ function formatSalary(job: JobListingItem): string {
 }
 
 function formatRelativeDate(isoDate: string): string {
-    const diffMs = Date.now() - new Date(isoDate).getTime();
+    const timestamp = new Date(isoDate).getTime();
+    if (Number.isNaN(timestamp)) return "";
+    const diffMs = Date.now() - timestamp;
     const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
     if (diffHours < 1) return "Baru saja";
     if (diffHours < 24) return `${diffHours} jam lalu`;
     const diffDays = Math.floor(diffHours / 24);
     if (diffDays === 1) return "Kemarin";
     if (diffDays < 7) return `${diffDays} hari lalu`;
-    return new Date(isoDate).toLocaleDateString("id-ID", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-    });
+    return shortDateFormatter.format(new Date(timestamp));
 }
 
 function formatStartDate(dateStr: string): string {
-    return new Date(`${dateStr}T00:00:00`).toLocaleDateString("id-ID", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-    });
+    const parsed = new Date(`${dateStr}T00:00:00`);
+    if (Number.isNaN(parsed.getTime())) return dateStr;
+    return shortDateFormatter.format(parsed);
 }
 
 export default function JobCard({ job }: { job: JobListingItem }) {
@@ -106,7 +110,9 @@ export default function JobCard({ job }: { job: JobListingItem }) {
                         <span>Mulai {formatStartDate(job.start_date)}</span>
                     )}
                 </div>
-                <span>{formatRelativeDate(job.created_at)}</span>
+                <span suppressHydrationWarning>
+                    {formatRelativeDate(job.created_at)}
+                </span>
             </div>
         </article>
     );

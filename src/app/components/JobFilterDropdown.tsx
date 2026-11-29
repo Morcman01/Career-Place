@@ -55,6 +55,7 @@ export default function JobFilterDropdown({
 }: JobFilterDropdownProps) {
     const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState<JobFilters>(filters);
+    const [validationError, setValidationError] = useState("");
     const containerRef = useRef<HTMLDivElement>(null);
 
     const activeCount = countActiveFilters(filters);
@@ -69,24 +70,56 @@ export default function JobFilterDropdown({
                 setOpen(false);
             }
         }
+        function handleKeyDown(event: KeyboardEvent) {
+            if (event.key === "Escape") {
+                setOpen(false);
+            }
+        }
         document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
+        document.addEventListener("keydown", handleKeyDown);
+        return () => {
+            document.removeEventListener("mousedown", handleClickOutside);
+            document.removeEventListener("keydown", handleKeyDown);
+        };
     }, [open]);
 
     function handleToggle() {
         if (!open) {
             setDraft(filters);
+            setValidationError("");
         }
         setOpen((prev) => !prev);
     }
 
     function handleApply() {
+        const minStr = draft.salaryMin.trim();
+        const maxStr = draft.salaryMax.trim();
+        const minVal = minStr ? Number(minStr) : null;
+        const maxVal = maxStr ? Number(maxStr) : null;
+
+        if (minVal !== null && (!Number.isFinite(minVal) || minVal < 0)) {
+            setValidationError("Gaji minimum harus berupa angka non-negatif.");
+            return;
+        }
+        if (maxVal !== null && (!Number.isFinite(maxVal) || maxVal < 0)) {
+            setValidationError("Gaji maksimum harus berupa angka non-negatif.");
+            return;
+        }
+        if (minVal !== null && maxVal !== null && maxVal < minVal) {
+            setValidationError(
+                "Gaji maksimum tidak boleh lebih kecil dari gaji minimum."
+            );
+            return;
+        }
+
+        setValidationError("");
         onApply(draft);
         setOpen(false);
     }
 
     function handleReset() {
         setDraft(EMPTY_JOB_FILTERS);
+        setValidationError("");
         onReset();
         setOpen(false);
     }
@@ -368,6 +401,12 @@ export default function JobFilterDropdown({
                             </div>
                         </div>
                     </div>
+
+                    {validationError && (
+                        <p className="mt-3 text-xs text-red-600">
+                            {validationError}
+                        </p>
+                    )}
 
                     <div className="mt-4 flex items-center justify-between gap-2 border-t border-gray-100 pt-3">
                         <button

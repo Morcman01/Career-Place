@@ -1,29 +1,18 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/app/lib/supabase/server";
-import { getAuthenticatedUser } from "@/app/lib/supabase/auth";
+import { requireAuthenticatedUser } from "@/app/lib/supabase/auth";
+import { getJobCategories } from "@/app/lib/jobs/categories";
 
 export async function GET() {
     const supabase = await createClient();
-    const { user, transientError } = await getAuthenticatedUser(supabase);
+    const auth = await requireAuthenticatedUser(supabase);
+    if (auth.response) return auth.response;
 
-    if (!user) {
-        if (transientError) {
-            return NextResponse.json(
-                { error: "Koneksi ke server autentikasi terganggu. Coba muat ulang." },
-                { status: 503 }
-            );
-        }
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const { categories, error } = await getJobCategories(supabase);
+
+    if (error && categories.length === 0) {
+        return NextResponse.json({ error }, { status: 500 });
     }
 
-    const { data, error } = await supabase
-        .from("job_categories")
-        .select("id, name, slug")
-        .order("name", { ascending: true });
-
-    if (error) {
-        return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-
-    return NextResponse.json({ categories: data ?? [] });
+    return NextResponse.json({ categories });
 }

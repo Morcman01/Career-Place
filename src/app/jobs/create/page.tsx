@@ -37,20 +37,31 @@ export default function CreateJobPage() {
     const [loading, setLoading] = useState(false);
 
     useEffect(() => {
-        fetch("/api/job-categories")
-            .then((res) => (res.ok ? res.json() : null))
+        const controller = new AbortController();
+        fetch("/api/job-categories", { signal: controller.signal })
+            .then((res) => {
+                if (res.status === 401) {
+                    router.replace("/login");
+                    return null;
+                }
+                return res.ok ? res.json() : null;
+            })
             .then((data) => {
                 if (Array.isArray(data?.categories)) {
                     setCategories(data.categories);
                 }
             })
             .catch(() => {});
-    }, []);
+        return () => controller.abort();
+    }, [router]);
 
     function validate() {
         const e: Record<string, string> = {};
-        if (title.trim().length < 3) {
+        const trimmedTitle = title.trim();
+        if (trimmedTitle.length < 3) {
             e.title = "Judul lowongan minimal 3 karakter.";
+        } else if (trimmedTitle.length > 150) {
+            e.title = "Judul lowongan maksimal 150 karakter.";
         }
         if (!jobType) {
             e.jobType = "Pilih jenis pekerjaan.";
@@ -58,17 +69,32 @@ export default function CreateJobPage() {
         if (description.trim().length < 10) {
             e.description = "Deskripsi pekerjaan minimal 10 karakter.";
         }
-        if (salaryMin && (!Number.isInteger(Number(salaryMin)) || Number(salaryMin) < 0)) {
+        const trimmedMin = salaryMin.trim();
+        const trimmedMax = salaryMax.trim();
+        if (
+            trimmedMin &&
+            (!Number.isInteger(Number(trimmedMin)) || Number(trimmedMin) < 0)
+        ) {
             e.salaryMin = "Gaji minimum harus angka bulat non-negatif.";
         }
-        if (salaryMax && (!Number.isInteger(Number(salaryMax)) || Number(salaryMax) < 0)) {
+        if (
+            trimmedMax &&
+            (!Number.isInteger(Number(trimmedMax)) || Number(trimmedMax) < 0)
+        ) {
             e.salaryMax = "Gaji maksimum harus angka bulat non-negatif.";
         }
-        if (salaryMin && salaryMax && Number(salaryMax) < Number(salaryMin)) {
-            e.salaryMax = "Gaji maksimum tidak boleh lebih kecil dari gaji minimum.";
+        if (
+            trimmedMin &&
+            trimmedMax &&
+            !e.salaryMin &&
+            !e.salaryMax &&
+            Number(trimmedMax) < Number(trimmedMin)
+        ) {
+            e.salaryMax =
+                "Gaji maksimum tidak boleh lebih kecil dari gaji minimum.";
         }
-        const workersNum = Number(workersNeeded);
-        if (!Number.isInteger(workersNum) || workersNum < 1) {
+        const workersNum = Number(workersNeeded.trim());
+        if (!workersNeeded.trim() || !Number.isInteger(workersNum) || workersNum < 1) {
             e.workersNeeded = "Jumlah pekerja dibutuhkan minimal 1.";
         }
         if (!province.trim()) {
@@ -76,6 +102,14 @@ export default function CreateJobPage() {
         }
         if (!city.trim()) {
             e.city = "Kota atau kabupaten wajib diisi.";
+        }
+        if (expiresAt) {
+            const parsedExpires = new Date(expiresAt);
+            if (Number.isNaN(parsedExpires.getTime())) {
+                e.expiresAt = "Format tanggal kedaluwarsa tidak valid.";
+            } else if (parsedExpires.getTime() <= Date.now()) {
+                e.expiresAt = "Tanggal kedaluwarsa harus di masa depan.";
+            }
         }
         return e;
     }
@@ -89,6 +123,18 @@ export default function CreateJobPage() {
         setErrors(found);
         if (Object.keys(found).length > 0) return;
 
+        let normalizedExpiresAt: string | null = null;
+        if (expiresAt) {
+            const parsedExpires = new Date(expiresAt);
+            if (Number.isNaN(parsedExpires.getTime())) {
+                setErrors({
+                    expiresAt: "Format tanggal kedaluwarsa tidak valid.",
+                });
+                return;
+            }
+            normalizedExpiresAt = parsedExpires.toISOString();
+        }
+
         setLoading(true);
         try {
             const res = await fetch("/api/jobs", {
@@ -99,15 +145,15 @@ export default function CreateJobPage() {
                     categoryId: categoryId ? Number(categoryId) : null,
                     jobType,
                     description: description.trim(),
-                    salaryMin: salaryMin ? Number(salaryMin) : null,
-                    salaryMax: salaryMax ? Number(salaryMax) : null,
+                    salaryMin: salaryMin.trim() ? Number(salaryMin.trim()) : null,
+                    salaryMax: salaryMax.trim() ? Number(salaryMax.trim()) : null,
                     salaryPeriod: salaryPeriod || null,
-                    workersNeeded: Number(workersNeeded),
+                    workersNeeded: Number(workersNeeded.trim()),
                     province: province.trim(),
                     city: city.trim(),
                     address: address.trim() || null,
                     startDate: startDate || null,
-                    expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+                    expiresAt: normalizedExpiresAt,
                     isUrgent,
                 }),
             });
