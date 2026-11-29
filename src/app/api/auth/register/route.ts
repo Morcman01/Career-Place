@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/app/lib/supabase/server";
+import { getPostAuthRedirectPath } from "@/app/lib/supabase/profile";
 
 export async function POST(request: Request) {
     const body = await request.json().catch(() => null);
@@ -37,8 +38,9 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
-    if (data.session) {
-        return NextResponse.json({ ok: true, hasSession: true });
+    if (data.session && data.user) {
+        const redirectTo = await getPostAuthRedirectPath(supabase, data.user.id);
+        return NextResponse.json({ ok: true, hasSession: true, redirectTo });
     }
 
     return NextResponse.json({

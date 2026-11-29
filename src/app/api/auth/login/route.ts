@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/app/lib/supabase/server";
+import { getPostAuthRedirectPath } from "@/app/lib/supabase/profile";
 
 export async function POST(request: Request) {
     const body = await request.json().catch(() => null);
@@ -14,21 +15,22 @@ export async function POST(request: Request) {
     }
 
     const supabase = await createClient();
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
     });
 
-    if (error) {
-        let message = error.message;
-        if (error.message === "Invalid login credentials") {
+    if (error || !data.user) {
+        let message = error?.message ?? "Gagal masuk.";
+        if (error?.message === "Invalid login credentials") {
             message = "Email atau password salah.";
-        } else if (error.message === "Email not confirmed") {
+        } else if (error?.message === "Email not confirmed") {
             message = "Email kamu belum dikonfirmasi. Cek inbox emailmu.";
         }
 
         return NextResponse.json({ error: message }, { status: 401 });
     }
 
-    return NextResponse.json({ ok: true });
+    const redirectTo = await getPostAuthRedirectPath(supabase, data.user.id);
+    return NextResponse.json({ ok: true, redirectTo });
 }

@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isUserProfileCompleted } from "@/app/lib/supabase/profile";
 
 function redirectTo(
     request: NextRequest,
@@ -54,13 +55,7 @@ export async function proxy(request: NextRequest) {
         return redirectTo(request, response, "/login");
     }
 
-    const { data: profile } = await supabase
-        .from("profiles")
-        .select("profile_completed")
-        .eq("id", user.id)
-        .maybeSingle();
-
-    const completed = profile?.profile_completed === true;
+    const completed = await isUserProfileCompleted(supabase, user.id);
 
     if (!completed && !isOnboarding) {
         return redirectTo(request, response, "/onboarding");

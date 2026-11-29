@@ -46,7 +46,7 @@ export default function RegisterPage() {
             }
 
             if (data.hasSession) {
-                window.location.href = "/";
+                window.location.href = data.redirectTo ?? "/onboarding";
             } else {
                 setInfo(
                     data.info ??
