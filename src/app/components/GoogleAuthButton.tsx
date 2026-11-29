@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { createClient } from "@/app/lib/supabase/client";
 
 type GoogleAuthButtonProps = {
     label?: string;
@@ -20,17 +19,20 @@ export default function GoogleAuthButton({
         onError?.("");
         setLoading(true);
 
-        const supabase = createClient();
-        const { error } = await supabase.auth.signInWithOAuth({
-            provider: "google",
-            options: {
-                redirectTo: `${window.location.origin}/auth/callback`,
-            },
-        });
+        try {
+            const res = await fetch("/api/auth/google", { method: "POST" });
+            const data = await res.json().catch(() => ({}));
 
-        if (error) {
+            if (!res.ok || !data.url) {
+                setLoading(false);
+                onError?.(data.error ?? "Gagal memulai login dengan Google.");
+                return;
+            }
+
+            window.location.href = data.url;
+        } catch {
             setLoading(false);
-            onError?.(error.message);
+            onError?.("Terjadi kesalahan jaringan. Silakan coba lagi.");
         }
     }
 

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { createClient } from "@/app/lib/supabase/client";
 
 const inputClass =
     "w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900";
@@ -18,31 +17,31 @@ export default function OnboardingPage() {
     const [loading, setLoading] = useState(false);
 
     useEffect(() => {
-        const supabase = createClient();
-        supabase.auth.getUser().then(({ data: { user } }) => {
-            const googleName =
-                user?.user_metadata?.full_name ?? user?.user_metadata?.name;
-            if (typeof googleName === "string" && googleName.trim()) {
-                setFullName((prev) => prev || googleName.trim());
-            }
-        });
+        fetch("/api/profile/onboarding")
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+                if (typeof data?.fullName === "string" && data.fullName) {
+                    setFullName((prev) => prev || data.fullName);
+                }
+            })
+            .catch(() => {});
     }, []);
 
     function validate() {
         const e: Record<string, string> = {};
         if (fullName.trim().length < 3) {
-        e.fullName = "Nama lengkap minimal 3 karakter.";
+            e.fullName = "Nama lengkap minimal 3 karakter.";
         }
         if (!birthDate) {
-        e.birthDate = "Tanggal lahir wajib diisi.";
+            e.birthDate = "Tanggal lahir wajib diisi.";
         } else if (new Date(birthDate) > new Date()) {
-        e.birthDate = "Tanggal lahir tidak boleh di masa depan.";
+            e.birthDate = "Tanggal lahir tidak boleh di masa depan.";
         }
         if (!gender) e.gender = "Pilih jenis kelamin.";
         if (!province.trim()) e.province = "Provinsi wajib diisi.";
         if (!city.trim()) e.city = "Kota atau kabupaten wajib diisi.";
         if (!/^(\+62|62|0)8\d{8,12}$/.test(phone.replace(/[\s-]/g, ""))) {
-        e.phone = "Nomor HP tidak valid. Contoh: 081234567890";
+            e.phone = "Nomor HP tidak valid. Contoh: 081234567890";
         }
         return e;
     }
@@ -56,43 +55,43 @@ export default function OnboardingPage() {
         if (Object.keys(found).length > 0) return;
 
         setLoading(true);
-        const supabase = createClient();
+        try {
+            const res = await fetch("/api/profile/onboarding", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    fullName: fullName.trim(),
+                    birthDate,
+                    gender,
+                    province: province.trim(),
+                    city: city.trim(),
+                    phone,
+                }),
+            });
 
-        const {
-        data: { user },
-        } = await supabase.auth.getUser();
-        if (!user) {
-        window.location.href = "/login";
-        return;
+            if (res.status === 401) {
+                window.location.href = "/login";
+                return;
+            }
+
+            const data = await res.json().catch(() => ({}));
+
+            if (!res.ok) {
+                if (data.fieldErrors) {
+                    setErrors(data.fieldErrors);
+                }
+                if (data.error) {
+                    setFormError(data.error);
+                }
+                setLoading(false);
+                return;
+            }
+
+            window.location.href = "/";
+        } catch {
+            setFormError("Terjadi kesalahan jaringan. Silakan coba lagi.");
+            setLoading(false);
         }
-
-        const { data, error } = await supabase
-        .from("profiles")
-        .update({
-            full_name: fullName.trim(),
-            birth_date: birthDate,
-            gender,
-            province: province.trim(),
-            city: city.trim(),
-            phone: phone.replace(/[\s-]/g, ""),
-        })
-        .eq("id", user.id)
-        .select("id");
-
-        setLoading(false);
-
-        if (error) {
-        setFormError(error.message);
-        return;
-        }
-        if (!data || data.length === 0) {
-        setFormError(
-            "Data tidak tersimpan. Kemungkinan aturan akses di database belum mengizinkan."
-        );
-        return;
-        }
-
-        window.location.href = "/";
     }
 
     return (

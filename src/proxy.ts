@@ -41,7 +41,7 @@ export async function proxy(request: NextRequest) {
     } = await supabase.auth.getUser();
 
     const { pathname } = request.nextUrl;
-    if (pathname.startsWith("/auth/callback")) {
+    if (pathname.startsWith("/api/")) {
         return response;
     }
 

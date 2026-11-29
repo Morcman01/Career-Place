@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { createClient } from "@/app/lib/supabase/client";
 import GoogleAuthButton from "@/app/components/GoogleAuthButton";
 
 export default function RegisterPage() {
@@ -28,25 +27,38 @@ export default function RegisterPage() {
         }
 
         setLoading(true);
-        const supabase = createClient();
-        const { data, error } = await supabase.auth.signUp({
-            email,
-            password,
-            options: { data: { username: username.trim() } },
-        });
-        setLoading(false);
+        try {
+            const res = await fetch("/api/auth/register", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    username: username.trim(),
+                    email,
+                    password,
+                }),
+            });
+            const data = await res.json().catch(() => ({}));
 
-        if (error) {
-            setError(error.message);
-            return;
-        }
-
-        if (data.session) {
-            window.location.href = "/";
-        } else {
-            setInfo("Akun dibuat. Cek email kamu untuk konfirmasi, lalu login.");
+            if (!res.ok) {
+                setError(data.error ?? "Gagal mendaftar. Silakan coba lagi.");
+                setLoading(false);
+                return;
             }
+
+            if (data.hasSession) {
+                window.location.href = "/";
+            } else {
+                setInfo(
+                    data.info ??
+                        "Akun dibuat. Cek email kamu untuk konfirmasi, lalu login."
+                );
+                setLoading(false);
+            }
+        } catch {
+            setError("Terjadi kesalahan jaringan. Silakan coba lagi.");
+            setLoading(false);
         }
+    }
 
     return (
         <main className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
