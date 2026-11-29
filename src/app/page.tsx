@@ -7,7 +7,11 @@ export default async function HomePage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const nama = user?.user_metadata?.username ?? user?.email;
+  const nama =
+    user?.user_metadata?.username ??
+    user?.user_metadata?.full_name ??
+    user?.user_metadata?.name ??
+    user?.email;
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-50 p-4">

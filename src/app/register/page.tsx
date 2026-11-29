@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { createClient } from "@/app/lib/supabase/client";
+import GoogleAuthButton from "@/app/components/GoogleAuthButton";
 
 export default function RegisterPage() {
     const [username, setUsername] = useState("");
@@ -108,6 +109,21 @@ export default function RegisterPage() {
         >
             {loading ? "Memproses..." : "Daftar"}
         </button>
+
+        <div className="flex items-center gap-3">
+            <div className="h-px flex-1 bg-gray-200" />
+            <span className="text-xs text-gray-500">atau</span>
+            <div className="h-px flex-1 bg-gray-200" />
+        </div>
+
+        <GoogleAuthButton
+            label="Daftar dengan Google"
+            disabled={loading}
+            onError={(msg) => {
+                setInfo("");
+                setError(msg);
+            }}
+        />
 
         <p className="text-center text-sm text-gray-600">
             Sudah punya akun?{" "}
