@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/app/lib/supabase/client";
 
 const inputClass =
@@ -16,6 +16,17 @@ export default function OnboardingPage() {
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [formError, setFormError] = useState("");
     const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        const supabase = createClient();
+        supabase.auth.getUser().then(({ data: { user } }) => {
+            const googleName =
+                user?.user_metadata?.full_name ?? user?.user_metadata?.name;
+            if (typeof googleName === "string" && googleName.trim()) {
+                setFullName((prev) => prev || googleName.trim());
+            }
+        });
+    }, []);
 
     function validate() {
         const e: Record<string, string> = {};
