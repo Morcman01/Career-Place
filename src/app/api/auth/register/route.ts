@@ -33,8 +33,14 @@ export async function POST(request: Request) {
         password,
         options: { data: { username } },
     });
-
+    
     if (error) {
+        if (error.message.includes("Database error saving new user")) {
+            return NextResponse.json(
+                { error: "Username sudah dipakai, silakan ganti username lain." },
+                { status: 400 }
+            );
+        }
         return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
