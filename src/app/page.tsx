@@ -1,27 +1,34 @@
-"use client";
+import { redirect } from "next/navigation";
+import { createClient } from "@/app/lib/supabase/server";
+import { getAuthenticatedUser } from "@/app/lib/supabase/auth";
+import { parseJobFeedParams, queryJobsFeed } from "@/app/lib/jobs/feed";
+import HomeJobFeed from "@/app/components/HomeJobFeed";
 
-import { useEffect, useState } from "react";
-import LogoutButton from "@/app/components/LogoutButton";
+export default async function HomePage() {
+    const supabase = await createClient();
+    const { user, transientError } = await getAuthenticatedUser(supabase);
 
-export default function HomePage() {
-    const [name, setName] = useState("");
+    if (!user) {
+        if (transientError) {
+            return (
+                <HomeJobFeed
+                    initialData={null}
+                    initialError="Koneksi ke server autentikasi terganggu. Coba muat ulang."
+                />
+            );
+        }
+        redirect("/login");
+    }
 
-    useEffect(() => {
-        fetch("/api/profile/me")
-            .then((res) => (res.ok ? res.json() : null))
-            .then((data) => {
-                if (typeof data?.name === "string") {
-                    setName(data.name);
-                }
-            })
-            .catch(() => {});
-    }, []);
+    const parsed = parseJobFeedParams(new URLSearchParams({ tab: "terbaru" }));
+    if (!parsed.ok) {
+        return <HomeJobFeed initialData={null} initialError={parsed.error} />;
+    }
 
-    return (
-        <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-50 p-4">
-            <h1 className="text-2xl font-bold text-gray-900">CareerPlace</h1>
-            <p className="text-gray-700">{name ? `Halo, ${name}!` : "Memuat..."}</p>
-            <LogoutButton />
-        </main>
-    );
+    const result = await queryJobsFeed(supabase, user, parsed.params);
+    if (!result.ok) {
+        return <HomeJobFeed initialData={null} initialError={result.error} />;
+    }
+
+    return <HomeJobFeed initialData={result.data} initialError="" />;
 }

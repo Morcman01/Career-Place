@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isUserProfileCompleted } from "@/app/lib/supabase/profile";
+import { getAuthenticatedUser } from "@/app/lib/supabase/auth";
+import { checkUserProfileCompleted } from "@/app/lib/supabase/profile";
 
 function redirectTo(
     request: NextRequest,
@@ -16,60 +17,64 @@ function redirectTo(
 }
 
 export async function proxy(request: NextRequest) {
+    const { pathname } = request.nextUrl;
+    if (pathname.startsWith("/api/")) {
+        return NextResponse.next();
+    }
+
     let response = NextResponse.next({ request });
 
     const supabase = createServerClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
         process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
         {
-        cookies: {
-            getAll: () => request.cookies.getAll(),
-            setAll: (cookiesToSet) => {
-            cookiesToSet.forEach(({ name, value }) =>
-                request.cookies.set(name, value)
-            );
-            response = NextResponse.next({ request });
-            cookiesToSet.forEach(({ name, value, options }) =>
-                response.cookies.set(name, value, options)
-            );
+            cookies: {
+                getAll: () => request.cookies.getAll(),
+                setAll: (cookiesToSet) => {
+                    cookiesToSet.forEach(({ name, value }) =>
+                        request.cookies.set(name, value)
+                    );
+                    response = NextResponse.next({ request });
+                    cookiesToSet.forEach(({ name, value, options }) =>
+                        response.cookies.set(name, value, options)
+                    );
+                },
             },
-        },
         }
     );
 
-    const {
-        data: { user },
-    } = await supabase.auth.getUser();
-
-    const { pathname } = request.nextUrl;
-    if (pathname.startsWith("/api/")) {
-        return response;
-    }
+    const { user, transientError } = await getAuthenticatedUser(supabase);
 
     const isAuthPage =
         pathname.startsWith("/login") || pathname.startsWith("/register");
     const isOnboarding = pathname.startsWith("/onboarding");
 
     if (!user) {
+        if (transientError) return response;
         if (isAuthPage) return response;
         return redirectTo(request, response, "/login");
     }
 
-    const completed = await isUserProfileCompleted(supabase, user.id);
+    const profileStatus = await checkUserProfileCompleted(supabase, user.id);
 
-    if (!completed && !isOnboarding) {
+    // Do not falsely bounce onboarded users to /onboarding on transient DB errors
+    if (profileStatus === "error") {
+        return response;
+    }
+
+    if (profileStatus === "incomplete" && !isOnboarding) {
         return redirectTo(request, response, "/onboarding");
     }
 
-    if (completed && (isOnboarding || isAuthPage)) {
+    if (profileStatus === "completed" && (isOnboarding || isAuthPage)) {
         return redirectTo(request, response, "/");
     }
 
     return response;
-    }
+}
 
-    export const config = {
+export const config = {
     matcher: [
-        "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff2?)$).*)",
+        "/((?!api/|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff2?)$).*)",
     ],
 };

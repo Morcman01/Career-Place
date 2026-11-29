@@ -1,0 +1,541 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { AuthenticatedUser } from "@/app/lib/supabase/auth";
+import { getDisplayName } from "@/app/lib/supabase/auth";
+import { getUserProfileLocation } from "@/app/lib/supabase/profile";
+import { getJobCategories } from "@/app/lib/jobs/categories";
+import {
+    calculateDistanceKm,
+    getBoundingBox,
+    normalizeRegion,
+    regionsMatch,
+} from "@/app/lib/jobs/geo";
+import {
+    SORT_OPTIONS,
+    type JobCategory,
+    type JobListingItem,
+    type JobTab,
+} from "@/app/lib/jobs/constants";
+
+export const JOB_SELECT_COLUMNS =
+    "id, employer_id, category_id, title, description, job_type, salary_min, salary_max, salary_period, workers_needed, province, city, address, latitude, longitude, is_urgent, start_date, status, expires_at, created_at, updated_at";
+
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const DEFAULT_RADIUS_KM = 25;
+const DEFAULT_FEED_LIMIT = 100;
+const MAX_FEED_LIMIT = 200;
+
+const VALID_TABS = new Set<string>(["terbaru", "terdekat", "urgent"]);
+const VALID_SORTS = new Set<string>(SORT_OPTIONS.map((opt) => opt.value));
+
+type RawJobRow = Omit<JobListingItem, "category" | "distance_km">;
+
+export type UserLocationSummary = {
+    province: string | null;
+    city: string | null;
+    hasCoordinates: boolean;
+};
+
+export type JobFeedParams = {
+    mine: boolean;
+    tab: JobTab | "";
+    categoryId: number | null;
+    jobType: string;
+    salaryPeriod: string;
+    salaryMin: number | null;
+    salaryMax: number | null;
+    radiusKm: number | null;
+    province: string;
+    city: string;
+    searchQuery: string;
+    sort: string;
+    limit: number;
+    includeMeta: boolean;
+};
+
+export type JobFeedResult = {
+    jobs: JobListingItem[];
+    categories?: JobCategory[];
+    userName?: string;
+    userLocation: UserLocationSummary;
+};
+
+function parseNonNegativeNumber(
+    param: string | null
+): number | null | "invalid" {
+    if (param === null || param.trim() === "") return null;
+    const value = Number(param);
+    if (!Number.isFinite(value) || value < 0) return "invalid";
+    return value;
+}
+
+function escapeSqlLike(value: string): string {
+    return value.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
+}
+
+function quotePostgrestValue(value: string): string {
+    return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
+
+export function parseJobFeedParams(
+    searchParams: URLSearchParams
+): { ok: true; params: JobFeedParams } | { ok: false; error: string } {
+    const mine = searchParams.get("mine") === "true";
+    const tab = searchParams.get("tab")?.trim() ?? "";
+    const categoryIdParam = searchParams.get("categoryId")?.trim() ?? "";
+    const jobType = searchParams.get("jobType")?.trim() ?? "";
+    const salaryPeriod = searchParams.get("salaryPeriod")?.trim() ?? "";
+    const salaryMinParam = parseNonNegativeNumber(searchParams.get("salaryMin"));
+    const salaryMaxParam = parseNonNegativeNumber(searchParams.get("salaryMax"));
+    const radiusParam = parseNonNegativeNumber(searchParams.get("radiusKm"));
+    const province = searchParams.get("province")?.trim() ?? "";
+    const city = searchParams.get("city")?.trim() ?? "";
+    const searchQuery = searchParams.get("q")?.trim().toLowerCase() ?? "";
+    const sort = searchParams.get("sort")?.trim() ?? "";
+    const limitParam = searchParams.get("limit")?.trim() ?? "";
+    const includeMeta = searchParams.get("includeMeta") !== "0";
+
+    if (tab && !VALID_TABS.has(tab)) {
+        return { ok: false, error: "Parameter tab tidak valid." };
+    }
+    if (sort && !VALID_SORTS.has(sort)) {
+        return { ok: false, error: "Parameter sort tidak valid." };
+    }
+
+    let categoryId: number | null = null;
+    if (categoryIdParam) {
+        const parsed = Number(categoryIdParam);
+        if (!Number.isInteger(parsed) || parsed <= 0) {
+            return { ok: false, error: "Parameter categoryId tidak valid." };
+        }
+        categoryId = parsed;
+    }
+
+    if (salaryMinParam === "invalid") {
+        return { ok: false, error: "Parameter salaryMin tidak valid." };
+    }
+    if (salaryMaxParam === "invalid") {
+        return { ok: false, error: "Parameter salaryMax tidak valid." };
+    }
+    if (
+        radiusParam === "invalid" ||
+        (radiusParam !== null && radiusParam <= 0)
+    ) {
+        return { ok: false, error: "Parameter radiusKm tidak valid." };
+    }
+
+    let limit = DEFAULT_FEED_LIMIT;
+    if (limitParam) {
+        const parsedLimit = Number(limitParam);
+        if (!Number.isInteger(parsedLimit) || parsedLimit <= 0) {
+            return { ok: false, error: "Parameter limit tidak valid." };
+        }
+        limit = Math.min(parsedLimit, MAX_FEED_LIMIT);
+    }
+
+    return {
+        ok: true,
+        params: {
+            mine,
+            tab: tab as JobTab | "",
+            categoryId,
+            jobType,
+            salaryPeriod,
+            salaryMin: salaryMinParam,
+            salaryMax: salaryMaxParam,
+            radiusKm: radiusParam,
+            province,
+            city,
+            searchQuery,
+            sort,
+            limit,
+            includeMeta,
+        },
+    };
+}
+
+export async function queryJobsFeed(
+    supabase: SupabaseClient,
+    user: AuthenticatedUser,
+    params: JobFeedParams
+): Promise<
+    { ok: true; data: JobFeedResult } | { ok: false; error: string }
+> {
+    const needsProfileBeforeQuery =
+        params.tab === "terdekat" || params.radiusKm !== null;
+    const needsCategoriesBeforeQuery = Boolean(params.searchQuery);
+
+    // Fetch only what is required to construct SQL filters up front (both are TTL-cached
+    // so warm requests resolve in 0ms). On cold starts for standard feeds (e.g. initial
+    // homepage load), run job_listings, categories, and profile in a single parallel wave.
+    let categoriesRes: { categories: JobCategory[]; error: string | null } | null =
+        null;
+    let userProfile: Awaited<ReturnType<typeof getUserProfileLocation>> | undefined;
+
+    if (needsProfileBeforeQuery || needsCategoriesBeforeQuery) {
+        const [preCat, preProfile] = await Promise.all([
+            needsCategoriesBeforeQuery
+                ? getJobCategories(supabase)
+                : Promise.resolve(null),
+            needsProfileBeforeQuery
+                ? getUserProfileLocation(supabase, user.id)
+                : Promise.resolve(undefined),
+        ]);
+        categoriesRes = preCat;
+        userProfile = preProfile;
+    }
+
+    const buildUserLocation = (
+        profile: Awaited<ReturnType<typeof getUserProfileLocation>> | null | undefined
+    ): UserLocationSummary => ({
+        province: profile?.province ?? null,
+        city: profile?.city ?? null,
+        hasCoordinates:
+            typeof profile?.latitude === "number" &&
+            typeof profile?.longitude === "number",
+    });
+
+    const buildMeta = (
+        categories: JobCategory[],
+        profile: Awaited<ReturnType<typeof getUserProfileLocation>> | null | undefined
+    ): Pick<JobFeedResult, "categories" | "userName"> =>
+        params.includeMeta
+            ? {
+                  categories,
+                  userName: getDisplayName(user, profile?.full_name),
+              }
+            : {};
+
+    // Short-circuit if user asks for "terdekat" without any profile location or coordinates
+    const hasPreUserCoords =
+        typeof userProfile?.latitude === "number" &&
+        typeof userProfile?.longitude === "number";
+    const normUserCity = normalizeRegion(userProfile?.city);
+    const normUserProvince = normalizeRegion(userProfile?.province);
+    if (
+        params.tab === "terdekat" &&
+        !hasPreUserCoords &&
+        !normUserCity &&
+        !normUserProvince
+    ) {
+        const finalCats =
+            categoriesRes ?? (params.includeMeta ? await getJobCategories(supabase) : { categories: [], error: null });
+        return {
+            ok: true,
+            data: {
+                jobs: [],
+                ...buildMeta(finalCats.categories, userProfile),
+                userLocation: buildUserLocation(userProfile),
+            },
+        };
+    }
+
+    // Short-circuit impossible salary range
+    if (
+        params.salaryMin !== null &&
+        params.salaryMax !== null &&
+        params.salaryMin > params.salaryMax
+    ) {
+        const [finalCats, finalProfile] = await Promise.all([
+            categoriesRes
+                ? Promise.resolve(categoriesRes)
+                : params.includeMeta
+                  ? getJobCategories(supabase)
+                  : Promise.resolve({ categories: [] as JobCategory[], error: null }),
+            userProfile !== undefined
+                ? Promise.resolve(userProfile)
+                : getUserProfileLocation(supabase, user.id),
+        ]);
+        return {
+            ok: true,
+            data: {
+                jobs: [],
+                ...buildMeta(finalCats.categories, finalProfile),
+                userLocation: buildUserLocation(finalProfile),
+            },
+        };
+    }
+
+    const radiusKm = params.radiusKm ?? DEFAULT_RADIUS_KM;
+    const now = new Date();
+    const nowIso = now.toISOString();
+
+    let query = supabase.from("job_listings").select(JOB_SELECT_COLUMNS);
+
+    if (params.mine) {
+        query = query.eq("employer_id", user.id);
+    } else {
+        query = query
+            .eq("status", "open")
+            .or(`expires_at.is.null,expires_at.gt.${nowIso}`);
+    }
+
+    if (params.tab === "terbaru") {
+        const weekAgoIso = new Date(
+            now.getTime() - SEVEN_DAYS_MS
+        ).toISOString();
+        query = query.gte("created_at", weekAgoIso);
+    } else if (params.tab === "urgent") {
+        query = query.eq("is_urgent", true);
+    }
+
+    if (params.categoryId !== null) {
+        query = query.eq("category_id", params.categoryId);
+    }
+
+    if (params.jobType) {
+        query = query.eq("job_type", params.jobType);
+    }
+
+    if (params.salaryPeriod) {
+        query = query.eq("salary_period", params.salaryPeriod);
+    }
+
+    // Push overlap-based salary range filters down to PostgreSQL
+    if (params.salaryMin !== null) {
+        query = query.or(
+            `salary_max.gte.${params.salaryMin},and(salary_max.is.null,salary_min.gte.${params.salaryMin})`
+        );
+    }
+
+    if (params.salaryMax !== null) {
+        query = query.or(
+            `salary_min.lte.${params.salaryMax},and(salary_min.is.null,salary_max.lte.${params.salaryMax})`
+        );
+    }
+
+    // Push region substring filters down to PostgreSQL
+    const normProvinceFilter = params.province
+        ? normalizeRegion(params.province)
+        : "";
+    if (normProvinceFilter) {
+        query = query.ilike(
+            "province",
+            `%${escapeSqlLike(normProvinceFilter)}%`
+        );
+    }
+
+    const normCityFilter = params.city ? normalizeRegion(params.city) : "";
+    if (normCityFilter) {
+        query = query.ilike("city", `%${escapeSqlLike(normCityFilter)}%`);
+    }
+
+    // Push proximity pre-filter (bounding box + city/province) down to PostgreSQL
+    if (params.tab === "terdekat") {
+        const nearbyConditions: string[] = [];
+        if (hasPreUserCoords) {
+            const box = getBoundingBox(
+                userProfile!.latitude as number,
+                userProfile!.longitude as number,
+                radiusKm
+            );
+            if (box.minLon !== null && box.maxLon !== null) {
+                nearbyConditions.push(
+                    `and(latitude.gte.${box.minLat},latitude.lte.${box.maxLat},longitude.gte.${box.minLon},longitude.lte.${box.maxLon})`
+                );
+            } else {
+                nearbyConditions.push(
+                    `and(latitude.gte.${box.minLat},latitude.lte.${box.maxLat})`
+                );
+            }
+        }
+        if (normUserCity) {
+            nearbyConditions.push(
+                `city.ilike.${quotePostgrestValue(`%${escapeSqlLike(normUserCity)}%`)}`
+            );
+        }
+        if (normUserProvince) {
+            nearbyConditions.push(
+                `province.ilike.${quotePostgrestValue(`%${escapeSqlLike(normUserProvince)}%`)}`
+            );
+        }
+        if (nearbyConditions.length > 0) {
+            query = query.or(nearbyConditions.join(","));
+        }
+    } else if (params.radiusKm !== null && hasPreUserCoords) {
+        const box = getBoundingBox(
+            userProfile!.latitude as number,
+            userProfile!.longitude as number,
+            params.radiusKm
+        );
+        query = query
+            .gte("latitude", box.minLat)
+            .lte("latitude", box.maxLat);
+        if (box.minLon !== null && box.maxLon !== null) {
+            query = query
+                .gte("longitude", box.minLon)
+                .lte("longitude", box.maxLon);
+        }
+    }
+
+    // Push keyword search down to PostgreSQL (including matching category IDs)
+    if (params.searchQuery) {
+        const quotedPattern = quotePostgrestValue(
+            `%${escapeSqlLike(params.searchQuery)}%`
+        );
+        const searchConditions = [
+            `title.ilike.${quotedPattern}`,
+            `description.ilike.${quotedPattern}`,
+            `city.ilike.${quotedPattern}`,
+            `province.ilike.${quotedPattern}`,
+        ];
+        const matchingCategoryIds = (categoriesRes?.categories ?? [])
+            .filter((cat) => cat.name.toLowerCase().includes(params.searchQuery))
+            .map((cat) => cat.id);
+        if (matchingCategoryIds.length > 0) {
+            searchConditions.push(
+                `category_id.in.(${matchingCategoryIds.join(",")})`
+            );
+        }
+        query = query.or(searchConditions.join(","));
+    }
+
+    // Push sorting to PostgreSQL where directly expressible
+    if (params.sort === "start_date_asc") {
+        query = query
+            .order("start_date", { ascending: true, nullsFirst: false })
+            .order("created_at", { ascending: false });
+    } else {
+        query = query.order("created_at", { ascending: false });
+    }
+
+    // Apply safe upper bound (fetch slightly extra when JS post-filtering on Haversine radius)
+    const needsRadiusPostFilter =
+        (params.tab === "terdekat" && hasPreUserCoords) ||
+        (params.radiusKm !== null && hasPreUserCoords);
+    const dbLimit = needsRadiusPostFilter
+        ? Math.min(params.limit * 2, MAX_FEED_LIMIT)
+        : params.limit;
+    query = query.limit(dbLimit);
+
+    const [jobsRes, finalCategoriesRes, finalUserProfile] = await Promise.all([
+        query,
+        categoriesRes
+            ? Promise.resolve(categoriesRes)
+            : getJobCategories(supabase),
+        userProfile !== undefined
+            ? Promise.resolve(userProfile)
+            : getUserProfileLocation(supabase, user.id),
+    ]);
+
+    if (jobsRes.error) {
+        return { ok: false, error: jobsRes.error.message };
+    }
+
+    const categories = finalCategoriesRes.categories;
+    const categoryMap = new Map<number, JobCategory>();
+    for (const cat of categories) {
+        categoryMap.set(cat.id, cat);
+    }
+
+    const hasUserCoords =
+        typeof finalUserProfile?.latitude === "number" &&
+        typeof finalUserProfile?.longitude === "number";
+    const userLocation = buildUserLocation(finalUserProfile);
+
+    let items: JobListingItem[] = ((jobsRes.data ?? []) as RawJobRow[]).map(
+        (job) => {
+            const hasJobCoords =
+                typeof job.latitude === "number" &&
+                typeof job.longitude === "number";
+            const distance_km =
+                hasUserCoords && hasJobCoords
+                    ? calculateDistanceKm(
+                          finalUserProfile!.latitude as number,
+                          finalUserProfile!.longitude as number,
+                          job.latitude as number,
+                          job.longitude as number
+                      )
+                    : null;
+
+            return {
+                ...job,
+                category:
+                    job.category_id !== null
+                        ? categoryMap.get(job.category_id) ?? null
+                        : null,
+                distance_km,
+            };
+        }
+    );
+
+    // Exact Haversine + normalized region verification after SQL bounding-box pre-filter
+    if (params.tab === "terdekat") {
+        items = items.filter((job) => {
+            const withinRadius =
+                job.distance_km !== null && job.distance_km <= radiusKm;
+            const sameCity = regionsMatch(job.city, finalUserProfile?.city);
+            const sameProvince = regionsMatch(
+                job.province,
+                finalUserProfile?.province
+            );
+            return withinRadius || sameCity || sameProvince;
+        });
+    } else if (params.radiusKm !== null && hasUserCoords) {
+        items = items.filter(
+            (job) =>
+                job.distance_km !== null && job.distance_km <= params.radiusKm!
+        );
+    }
+
+    if (normProvinceFilter) {
+        items = items.filter((job) =>
+            normalizeRegion(job.province).includes(normProvinceFilter)
+        );
+    }
+
+    if (normCityFilter) {
+        items = items.filter((job) =>
+            normalizeRegion(job.city).includes(normCityFilter)
+        );
+    }
+
+    // Apply in-memory sorts that depend on coalesced salary or proximity tiers
+    if (params.sort === "salary_desc") {
+        items.sort((a, b) => {
+            const sa = a.salary_max ?? a.salary_min ?? -1;
+            const sb = b.salary_max ?? b.salary_min ?? -1;
+            if (sb !== sa) return sb - sa;
+            return b.created_at.localeCompare(a.created_at);
+        });
+    } else if (params.sort === "salary_asc") {
+        items.sort((a, b) => {
+            const sa = a.salary_min ?? a.salary_max ?? Number.MAX_SAFE_INTEGER;
+            const sb = b.salary_min ?? b.salary_max ?? Number.MAX_SAFE_INTEGER;
+            if (sa !== sb) return sa - sb;
+            return b.created_at.localeCompare(a.created_at);
+        });
+    } else if (params.tab === "terdekat" && !params.sort) {
+        const proximityTier = (job: JobListingItem): number => {
+            if (job.distance_km !== null && job.distance_km <= radiusKm) {
+                return 0;
+            }
+            if (regionsMatch(job.city, finalUserProfile?.city)) return 1;
+            return 2;
+        };
+        items.sort((a, b) => {
+            const tierA = proximityTier(a);
+            const tierB = proximityTier(b);
+            if (tierA !== tierB) return tierA - tierB;
+            // Strict weak ordering: tier 0 guarantees non-null distance_km on all elements
+            if (tierA === 0) {
+                const distDiff =
+                    (a.distance_km as number) - (b.distance_km as number);
+                if (distDiff !== 0) return distDiff;
+            }
+            return b.created_at.localeCompare(a.created_at);
+        });
+    }
+
+    if (items.length > params.limit) {
+        items = items.slice(0, params.limit);
+    }
+
+    return {
+        ok: true,
+        data: {
+            jobs: items,
+            ...buildMeta(categories, finalUserProfile),
+            userLocation,
+        },
+    };
+}

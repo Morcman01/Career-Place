@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { isValidIsoDate } from "@/app/lib/validation/job";
 
 const inputClass =
     "w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900";
@@ -17,7 +18,8 @@ export default function OnboardingPage() {
     const [loading, setLoading] = useState(false);
 
     useEffect(() => {
-        fetch("/api/profile/onboarding")
+        const controller = new AbortController();
+        fetch("/api/profile/onboarding", { signal: controller.signal })
             .then((res) => (res.ok ? res.json() : null))
             .then((data) => {
                 if (typeof data?.fullName === "string" && data.fullName) {
@@ -25,6 +27,7 @@ export default function OnboardingPage() {
                 }
             })
             .catch(() => {});
+        return () => controller.abort();
     }, []);
 
     function validate() {
@@ -34,7 +37,9 @@ export default function OnboardingPage() {
         }
         if (!birthDate) {
             e.birthDate = "Tanggal lahir wajib diisi.";
-        } else if (new Date(birthDate) > new Date()) {
+        } else if (!isValidIsoDate(birthDate)) {
+            e.birthDate = "Format tanggal lahir tidak valid.";
+        } else if (new Date(`${birthDate}T00:00:00.000Z`) > new Date()) {
             e.birthDate = "Tanggal lahir tidak boleh di masa depan.";
         }
         if (!gender) e.gender = "Pilih jenis kelamin.";
