@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { getAuthenticatedUser } from "@/app/lib/supabase/auth";
 import { isUserProfileCompleted } from "@/app/lib/supabase/profile";
 
 function redirectTo(
@@ -16,6 +17,11 @@ function redirectTo(
 }
 
 export async function proxy(request: NextRequest) {
+    const { pathname } = request.nextUrl;
+    if (pathname.startsWith("/api/")) {
+        return NextResponse.next();
+    }
+
     let response = NextResponse.next({ request });
 
     const supabase = createServerClient(
@@ -37,20 +43,14 @@ export async function proxy(request: NextRequest) {
         }
     );
 
-    const {
-        data: { user },
-    } = await supabase.auth.getUser();
-
-    const { pathname } = request.nextUrl;
-    if (pathname.startsWith("/api/")) {
-        return response;
-    }
+    const { user, transientError } = await getAuthenticatedUser(supabase);
 
     const isAuthPage =
         pathname.startsWith("/login") || pathname.startsWith("/register");
     const isOnboarding = pathname.startsWith("/onboarding");
 
     if (!user) {
+        if (transientError) return response;
         if (isAuthPage) return response;
         return redirectTo(request, response, "/login");
     }
