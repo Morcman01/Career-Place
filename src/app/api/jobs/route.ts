@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/app/lib/supabase/server";
 import { requireAuthenticatedUser } from "@/app/lib/supabase/auth";
 import { checkUserProfileCompleted } from "@/app/lib/supabase/profile";
+import { isUserBanned } from "@/app/lib/auth/require-admin";
 import { verifyJobCategoryExists } from "@/app/lib/jobs/categories";
 import {
     JOB_SELECT_COLUMNS,
@@ -9,11 +10,22 @@ import {
     queryJobsFeed,
 } from "@/app/lib/jobs/feed";
 import { validateCreateJobListing } from "@/app/lib/validation/job";
+import {
+    hashClientIp,
+    screenJobListingRisk,
+} from "@/app/lib/moderation/risk-screening";
 
 export async function GET(request: Request) {
     const supabase = await createClient();
     const auth = await requireAuthenticatedUser(supabase);
     if (auth.response) return auth.response;
+
+    if (await isUserBanned(supabase, auth.user.id)) {
+        return NextResponse.json(
+            { error: "Akunmu sedang diblokir dan tidak dapat melihat lowongan." },
+            { status: 403 }
+        );
+    }
 
     const { searchParams } = new URL(request.url);
     const parsed = parseJobFeedParams(searchParams);
@@ -33,6 +45,13 @@ export async function POST(request: Request) {
     const supabase = await createClient();
     const auth = await requireAuthenticatedUser(supabase);
     if (auth.response) return auth.response;
+
+    if (await isUserBanned(supabase, auth.user.id)) {
+        return NextResponse.json(
+            { error: "Akunmu sedang diblokir dan tidak dapat membuat lowongan." },
+            { status: 403 }
+        );
+    }
 
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -106,15 +125,46 @@ export async function POST(request: Request) {
         }
     }
 
-    const { data: job, error } = await supabase
+    const riskCheck = screenJobListingRisk({
+        title: payload.title,
+        description: payload.description,
+        salaryMin: payload.salary_min,
+        salaryMax: payload.salary_max,
+        salaryPeriod: payload.salary_period,
+    });
+
+    const initialModerationStatus = riskCheck.flagged
+        ? "pending_review"
+        : "active";
+
+    let insertRes = await supabase
         .from("job_listings")
         .insert({
             ...payload,
             employer_id: auth.user.id,
             status: "open",
+            moderation_status: initialModerationStatus,
         })
         .select(JOB_SELECT_COLUMNS)
         .single();
+
+    // Graceful fallback if moderation_status column has not been migrated yet
+    if (
+        insertRes.error &&
+        (insertRes.error.code === "42703" || insertRes.error.code === "PGRST204")
+    ) {
+        insertRes = await supabase
+            .from("job_listings")
+            .insert({
+                ...payload,
+                employer_id: auth.user.id,
+                status: "open",
+            })
+            .select(JOB_SELECT_COLUMNS)
+            .single();
+    }
+
+    const { data: job, error } = insertRes;
 
     if (error) {
         if (error.code === "23514" || error.code === "23503") {
@@ -140,5 +190,35 @@ export async function POST(request: Request) {
         );
     }
 
-    return NextResponse.json({ job }, { status: 201 });
+    if (riskCheck.flagged && job?.id) {
+        const ipHash = hashClientIp(request);
+        const { error: riskErr } = await supabase.rpc("log_risk_event", {
+            p_event_type: "suspicious_listing",
+            p_severity: riskCheck.severity,
+            p_target_type: "job",
+            p_target_id: job.id,
+            p_metadata: {
+                title: payload.title,
+                employer_id: auth.user.id,
+                reasons: riskCheck.reasons,
+            },
+            p_ip_hash: ipHash,
+        });
+        if (riskErr) {
+            console.warn("[jobs] log_risk_event failed:", riskErr.message);
+        }
+    }
+
+    return NextResponse.json(
+        {
+            job,
+            flaggedForReview: riskCheck.flagged,
+            ...(riskCheck.flagged
+                ? {
+                      notice: "Lowonganmu berhasil disimpan, tetapi sedang ditinjau moderator karena sistem mendeteksi pola yang perlu diverifikasi sebelum tampil ke publik.",
+                  }
+                : {}),
+        },
+        { status: 201 }
+    );
 }

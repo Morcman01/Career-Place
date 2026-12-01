@@ -17,6 +17,7 @@ import {
 type UserProfileViewProps = {
     initialProfile: UserProfileDetails | null;
     initialError: string;
+    isStaff?: boolean;
 };
 
 type ProfileFormState = {
@@ -51,6 +52,7 @@ function toFormState(profile: UserProfileDetails | null): ProfileFormState {
 export default function UserProfileView({
     initialProfile,
     initialError,
+    isStaff = false,
 }: UserProfileViewProps) {
     const router = useRouter();
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -313,6 +315,7 @@ export default function UserProfileView({
                         <UserProfileMenu
                             username={displayUsername}
                             avatarUrl={profile?.avatarUrl ?? null}
+                            isStaff={isStaff}
                         />
                     </div>
                 </div>
