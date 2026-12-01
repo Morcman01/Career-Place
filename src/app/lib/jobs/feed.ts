@@ -16,6 +16,7 @@ import {
 import {
     SORT_OPTIONS,
     type JobCategory,
+    type JobEmployerSummary,
     type JobListingItem,
     type JobTab,
 } from "@/app/lib/jobs/constants";
@@ -31,7 +32,50 @@ const MAX_FEED_LIMIT = 200;
 const VALID_TABS = new Set<string>(["terbaru", "terdekat", "urgent"]);
 const VALID_SORTS = new Set<string>(SORT_OPTIONS.map((opt) => opt.value));
 
-type RawJobRow = Omit<JobListingItem, "category" | "distance_km">;
+type RawJobRow = Omit<
+    JobListingItem,
+    "category" | "distance_km" | "employer" | "applicant_count"
+>;
+
+export async function fetchJobApplicationCounts(
+    supabase: SupabaseClient,
+    jobIds: string[]
+): Promise<Map<string, number>> {
+    const countMap = new Map<string, number>();
+    if (jobIds.length === 0) return countMap;
+
+    const rpcRes = await supabase.rpc("get_job_application_counts", {
+        p_job_ids: jobIds,
+    });
+
+    if (!rpcRes.error && Array.isArray(rpcRes.data)) {
+        for (const row of rpcRes.data as {
+            job_id: string;
+            applicant_count: number | string;
+        }[]) {
+            const parsed = Number(row.applicant_count);
+            if (row.job_id && Number.isFinite(parsed)) {
+                countMap.set(row.job_id, parsed);
+            }
+        }
+        return countMap;
+    }
+
+    // Graceful fallback if get_job_application_counts RPC hasn't been created yet:
+    // counts only applications visible to the current user under RLS.
+    const fallbackRes = await supabase
+        .from("applications")
+        .select("job_id")
+        .in("job_id", jobIds);
+
+    if (!fallbackRes.error && Array.isArray(fallbackRes.data)) {
+        for (const row of fallbackRes.data as { job_id: string }[]) {
+            countMap.set(row.job_id, (countMap.get(row.job_id) ?? 0) + 1);
+        }
+    }
+
+    return countMap;
+}
 
 export type UserLocationSummary = {
     province: string | null;
@@ -213,7 +257,11 @@ export async function queryJobsFeed(
         params.includeMeta
             ? {
                   categories,
-                  userName: getDisplayName(user, profile?.full_name),
+                  userName: getDisplayName(
+                      user,
+                      profile?.full_name,
+                      profile?.username
+                  ),
                   userUsername: resolveUsername(
                       user,
                       profile?.username,
@@ -467,6 +515,8 @@ export async function queryJobsFeed(
 
             return {
                 ...job,
+                employer: null,
+                applicant_count: 0,
                 category:
                     job.category_id !== null
                         ? categoryMap.get(job.category_id) ?? null
@@ -546,6 +596,33 @@ export async function queryJobsFeed(
 
     if (items.length > params.limit) {
         items = items.slice(0, params.limit);
+    }
+
+    // Batch-enrich displayed items with employer overview & total applicant counts
+    if (items.length > 0) {
+        const employerIds = [...new Set(items.map((j) => j.employer_id))];
+        const jobIds = items.map((j) => j.id);
+
+        const [employersRes, countMap] = await Promise.all([
+            supabase
+                .from("public_profiles")
+                .select("id, username, full_name, avatar_url, city")
+                .in("id", employerIds),
+            fetchJobApplicationCounts(supabase, jobIds),
+        ]);
+
+        const employerMap = new Map<string, JobEmployerSummary>();
+        if (!employersRes.error && Array.isArray(employersRes.data)) {
+            for (const emp of employersRes.data as JobEmployerSummary[]) {
+                employerMap.set(emp.id, emp);
+            }
+        }
+
+        items = items.map((job) => ({
+            ...job,
+            employer: employerMap.get(job.employer_id) ?? null,
+            applicant_count: countMap.get(job.id) ?? 0,
+        }));
     }
 
     return {

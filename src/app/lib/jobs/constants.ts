@@ -37,9 +37,19 @@ export type JobCategory = {
     slug: string;
 };
 
+export type JobEmployerSummary = {
+    id: string;
+    username: string | null;
+    full_name: string | null;
+    avatar_url: string | null;
+    city: string | null;
+};
+
 export type JobListingItem = {
     id: string;
     employer_id: string;
+    employer: JobEmployerSummary | null;
+    applicant_count: number;
     category_id: number | null;
     category: JobCategory | null;
     title: string;

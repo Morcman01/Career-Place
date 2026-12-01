@@ -15,6 +15,60 @@ export type OnboardingProfileValidationResult =
 
 const MIN_BIRTH_DATE_MS = Date.UTC(1900, 0, 1);
 
+export const USERNAME_RE = /^[a-zA-Z0-9._-]{3,30}$/;
+export const USERNAME_CHANGE_COOLDOWN_DAYS = 14;
+export const USERNAME_CHANGE_COOLDOWN_MS =
+    USERNAME_CHANGE_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
+
+export function validateUsernameInput(
+    raw: unknown
+): { ok: true; username: string } | { ok: false; error: string } {
+    const username = typeof raw === "string" ? raw.trim() : "";
+    if (username.length < 3 || username.length > 30) {
+        return {
+            ok: false,
+            error: "Username harus terdiri dari 3 sampai 30 karakter.",
+        };
+    }
+    if (!USERNAME_RE.test(username)) {
+        return {
+            ok: false,
+            error: "Username hanya boleh berisi huruf, angka, titik (.), garis bawah (_), atau tanda hubung (-).",
+        };
+    }
+    return { ok: true, username };
+}
+
+export function getUsernameChangeCooldown(
+    usernameChangedAt: string | null | undefined,
+    nowMs = Date.now()
+): {
+    canChange: boolean;
+    nextAllowedAt: string | null;
+    remainingDays: number;
+} {
+    if (!usernameChangedAt) {
+        return { canChange: true, nextAllowedAt: null, remainingDays: 0 };
+    }
+    const lastMs = new Date(usernameChangedAt).getTime();
+    if (Number.isNaN(lastMs)) {
+        return { canChange: true, nextAllowedAt: null, remainingDays: 0 };
+    }
+    const nextMs = lastMs + USERNAME_CHANGE_COOLDOWN_MS;
+    if (nowMs >= nextMs) {
+        return { canChange: true, nextAllowedAt: null, remainingDays: 0 };
+    }
+    const remainingDays = Math.max(
+        1,
+        Math.ceil((nextMs - nowMs) / (24 * 60 * 60 * 1000))
+    );
+    return {
+        canChange: false,
+        nextAllowedAt: new Date(nextMs).toISOString(),
+        remainingDays,
+    };
+}
+
 export function validateOnboardingProfileInput(
     body: Record<string, unknown> | null | undefined
 ): OnboardingProfileValidationResult {
