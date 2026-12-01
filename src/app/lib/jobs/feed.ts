@@ -257,7 +257,11 @@ export async function queryJobsFeed(
         params.includeMeta
             ? {
                   categories,
-                  userName: getDisplayName(user, profile?.full_name),
+                  userName: getDisplayName(
+                      user,
+                      profile?.full_name,
+                      profile?.username
+                  ),
                   userUsername: resolveUsername(
                       user,
                       profile?.username,

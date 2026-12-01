@@ -17,6 +17,7 @@ export type UserProfileDetails = {
     id: string;
     email: string;
     username: string;
+    usernameChangedAt: string | null;
     fullName: string;
     avatarUrl: string | null;
     birthDate: string;
@@ -208,17 +209,50 @@ export async function getUserProfileLocation(
 export async function getUserProfileDetails(
     supabase: SupabaseClient,
     user: AuthenticatedUser
-): Promise<{ profile: UserProfileDetails; error: null } | { profile: null; error: string }> {
-    const { data, error } = await supabase
+): Promise<
+    { profile: UserProfileDetails; error: null } | { profile: null; error: string }
+> {
+    let data: {
+        username: string | null;
+        username_changed_at?: string | null;
+        full_name: string | null;
+        avatar_url: string | null;
+        birth_date: string | null;
+        gender: string | null;
+        province: string | null;
+        city: string | null;
+        phone: string | null;
+    } | null = null;
+
+    const primaryRes = await supabase
         .from("profiles")
         .select(
-            "username, full_name, avatar_url, birth_date, gender, province, city, phone"
+            "username, username_changed_at, full_name, avatar_url, birth_date, gender, province, city, phone"
         )
         .eq("id", user.id)
         .maybeSingle();
 
-    if (error) {
-        return { profile: null, error: error.message };
+    if (primaryRes.error) {
+        if (
+            primaryRes.error.code === "42703" ||
+            primaryRes.error.code === "PGRST204"
+        ) {
+            const fallbackRes = await supabase
+                .from("profiles")
+                .select(
+                    "username, full_name, avatar_url, birth_date, gender, province, city, phone"
+                )
+                .eq("id", user.id)
+                .maybeSingle();
+            if (fallbackRes.error) {
+                return { profile: null, error: fallbackRes.error.message };
+            }
+            data = fallbackRes.data;
+        } else {
+            return { profile: null, error: primaryRes.error.message };
+        }
+    } else {
+        data = primaryRes.data;
     }
 
     const gender: "male" | "female" | "" =
@@ -229,6 +263,7 @@ export async function getUserProfileDetails(
             id: user.id,
             email: user.email ?? "",
             username: resolveUsername(user, data?.username, data?.full_name),
+            usernameChangedAt: data?.username_changed_at ?? null,
             fullName: data?.full_name ?? "",
             avatarUrl: resolveAvatarUrl(user, data?.avatar_url),
             birthDate: data?.birth_date ?? "",

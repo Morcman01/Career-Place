@@ -6,9 +6,13 @@ import { useRouter } from "next/navigation";
 import UserAvatar from "@/app/components/UserAvatar";
 import UserProfileMenu from "@/app/components/UserProfileMenu";
 import { prepareAvatarFile } from "@/app/lib/images/avatar";
-import { formatLongIsoDate } from "@/app/lib/format";
+import { formatLongIsoDate, formatShortDate } from "@/app/lib/format";
 import type { UserProfileDetails } from "@/app/lib/supabase/profile";
-import { validateOnboardingProfileInput } from "@/app/lib/validation/profile";
+import {
+    getUsernameChangeCooldown,
+    validateOnboardingProfileInput,
+    validateUsernameInput,
+} from "@/app/lib/validation/profile";
 
 type UserProfileViewProps = {
     initialProfile: UserProfileDetails | null;
@@ -56,6 +60,16 @@ export default function UserProfileView({
     const [uploadingAvatar, setUploadingAvatar] = useState(false);
     const [avatarError, setAvatarError] = useState("");
     const [avatarSuccess, setAvatarSuccess] = useState("");
+
+    // Username change modal state
+    const [usernameModalStep, setUsernameModalStep] = useState<
+        "closed" | "input" | "confirm"
+    >("closed");
+    const [usernameDraft, setUsernameDraft] = useState("");
+    const [usernameError, setUsernameError] = useState("");
+    const [usernameSuccess, setUsernameSuccess] = useState("");
+    const [savingUsername, setSavingUsername] = useState(false);
+
     const [isEditing, setIsEditing] = useState(false);
     const [form, setForm] = useState<ProfileFormState>(() =>
         toFormState(initialProfile)
@@ -78,6 +92,91 @@ export default function UserProfileView({
         setFieldErrors({});
         setFormError("");
         setIsEditing(false);
+    }
+
+    const usernameCooldown = getUsernameChangeCooldown(
+        profile?.usernameChangedAt
+    );
+
+    function handleOpenUsernameModal() {
+        if (!profile || !usernameCooldown.canChange) return;
+        setUsernameDraft(profile.username);
+        setUsernameError("");
+        setUsernameSuccess("");
+        setUsernameModalStep("input");
+    }
+
+    function handleCloseUsernameModal() {
+        if (savingUsername) return;
+        setUsernameModalStep("closed");
+        setUsernameError("");
+    }
+
+    function handleContinueUsernameConfirm(ev: FormEvent<HTMLFormElement>) {
+        ev.preventDefault();
+        setUsernameError("");
+
+        const validation = validateUsernameInput(usernameDraft);
+        if (!validation.ok) {
+            setUsernameError(validation.error);
+            return;
+        }
+        if (profile && validation.username === profile.username) {
+            setUsernameError(
+                "Username baru harus berbeda dari username saat ini."
+            );
+            return;
+        }
+        setUsernameDraft(validation.username);
+        setUsernameModalStep("confirm");
+    }
+
+    async function handleConfirmUsernameChange() {
+        if (savingUsername) return;
+        setUsernameError("");
+        setSavingUsername(true);
+
+        try {
+            const res = await fetch("/api/profile/username", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username: usernameDraft }),
+            });
+
+            if (res.status === 401) {
+                router.replace("/login");
+                return;
+            }
+
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                setUsernameError(data.error ?? "Gagal mengubah username.");
+                setSavingUsername(false);
+                if (res.status === 409 || res.status === 400) {
+                    setUsernameModalStep("input");
+                }
+                return;
+            }
+
+            setProfile((prev) =>
+                prev
+                    ? {
+                          ...prev,
+                          username: data.username ?? usernameDraft,
+                          usernameChangedAt:
+                              data.usernameChangedAt ??
+                              new Date().toISOString(),
+                      }
+                    : prev
+            );
+            setUsernameModalStep("closed");
+            setUsernameSuccess("Username berhasil diubah.");
+            setSavingUsername(false);
+            router.refresh();
+        } catch {
+            setUsernameError("Terjadi kesalahan jaringan. Silakan coba lagi.");
+            setSavingUsername(false);
+        }
     }
 
     async function handleAvatarChange(ev: ChangeEvent<HTMLInputElement>) {
@@ -286,15 +385,40 @@ export default function UserProfileView({
                                     </button>
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                    <h1 className="truncate text-2xl font-bold text-gray-900">
-                                        {profile.username}
-                                    </h1>
+                                    <div className="flex flex-wrap items-center justify-center gap-2.5 sm:justify-start">
+                                        <h1 className="truncate text-2xl font-bold text-gray-900">
+                                            {profile.username}
+                                        </h1>
+                                        <button
+                                            type="button"
+                                            onClick={handleOpenUsernameModal}
+                                            disabled={!usernameCooldown.canChange}
+                                            title={
+                                                usernameCooldown.canChange
+                                                    ? "Ubah username"
+                                                    : `Dapat diubah kembali pada ${formatShortDate(usernameCooldown.nextAllowedAt)}`
+                                            }
+                                            className="rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
+                                        >
+                                            Ubah Username
+                                        </button>
+                                    </div>
                                     <p className="mt-0.5 text-sm text-gray-500">
                                         {profile.fullName || "Nama lengkap belum diisi"}
                                     </p>
                                     {profile.email && (
                                         <p className="mt-1 text-xs text-gray-400">
                                             {profile.email}
+                                        </p>
+                                    )}
+                                    {!usernameCooldown.canChange && (
+                                        <p className="mt-1.5 text-xs text-amber-700">
+                                            Username dapat diubah kembali pada{" "}
+                                            {formatShortDate(
+                                                usernameCooldown.nextAllowedAt
+                                            )}{" "}
+                                            ({usernameCooldown.remainingDays}{" "}
+                                            hari lagi).
                                         </p>
                                     )}
                                 </div>
@@ -308,6 +432,11 @@ export default function UserProfileView({
                             {avatarSuccess && (
                                 <p className="mt-3 text-xs text-green-600">
                                     {avatarSuccess}
+                                </p>
+                            )}
+                            {usernameSuccess && (
+                                <p className="mt-3 text-xs text-green-600">
+                                    {usernameSuccess}
                                 </p>
                             )}
                         </section>
@@ -642,6 +771,150 @@ export default function UserProfileView({
                     </>
                 )}
             </main>
+
+            {/* Change Username & Confirmation Modal */}
+            {usernameModalStep !== "closed" && profile && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="username-modal-title"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+                >
+                    <div className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-6 shadow-xl">
+                        {usernameModalStep === "input" ? (
+                            <form
+                                onSubmit={handleContinueUsernameConfirm}
+                                noValidate
+                                className="space-y-4"
+                            >
+                                <div className="flex items-start justify-between gap-3">
+                                    <div>
+                                        <h3
+                                            id="username-modal-title"
+                                            className="text-base font-semibold text-gray-900"
+                                        >
+                                            Ubah Username
+                                        </h3>
+                                        <p className="mt-1 text-xs text-gray-500">
+                                            Username hanya dapat diubah 1 kali setiap 2 minggu.
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={handleCloseUsernameModal}
+                                        className="text-xs text-gray-500 hover:text-gray-700"
+                                    >
+                                        Tutup
+                                    </button>
+                                </div>
+
+                                <div className="space-y-1">
+                                    <label
+                                        htmlFor="new-username"
+                                        className="text-xs font-medium text-gray-700"
+                                    >
+                                        Username baru
+                                    </label>
+                                    <input
+                                        id="new-username"
+                                        type="text"
+                                        maxLength={30}
+                                        value={usernameDraft}
+                                        onChange={(e) =>
+                                            setUsernameDraft(e.target.value)
+                                        }
+                                        placeholder="contoh: budi.santoso"
+                                        autoFocus
+                                        className={inputClass}
+                                    />
+                                    <p className="text-[11px] text-gray-500">
+                                        3–30 karakter: huruf, angka, titik (.), garis bawah (_), atau tanda hubung (-).
+                                    </p>
+                                </div>
+
+                                {usernameError && (
+                                    <p className="text-xs text-red-600">
+                                        {usernameError}
+                                    </p>
+                                )}
+
+                                <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-3">
+                                    <button
+                                        type="button"
+                                        onClick={handleCloseUsernameModal}
+                                        className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                                    >
+                                        Batal
+                                    </button>
+                                    <button
+                                        type="submit"
+                                        className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                                    >
+                                        Lanjutkan
+                                    </button>
+                                </div>
+                            </form>
+                        ) : (
+                            <div className="space-y-4">
+                                <div>
+                                    <h3
+                                        id="username-modal-title"
+                                        className="text-base font-semibold text-gray-900"
+                                    >
+                                        Konfirmasi Perubahan Username
+                                    </h3>
+                                    <p className="mt-2 text-sm text-gray-700">
+                                        Apakah kamu yakin ingin mengubah username dari{" "}
+                                        <span className="font-semibold text-gray-900">
+                                            {profile.username}
+                                        </span>{" "}
+                                        menjadi{" "}
+                                        <span className="font-semibold text-blue-700">
+                                            {usernameDraft}
+                                        </span>
+                                        ?
+                                    </p>
+                                </div>
+
+                                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                                    Setelah menekan <strong>Ya, Ubah Username</strong>, kamu tidak akan bisa mengganti username lagi selama{" "}
+                                    <strong>2 minggu (14 hari)</strong>.
+                                </div>
+
+                                {usernameError && (
+                                    <p className="text-xs text-red-600">
+                                        {usernameError}
+                                    </p>
+                                )}
+
+                                <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-3">
+                                    <button
+                                        type="button"
+                                        disabled={savingUsername}
+                                        onClick={() => {
+                                            setUsernameError("");
+                                            setUsernameModalStep("input");
+                                        }}
+                                        className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                                    >
+                                        Kembali
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={savingUsername}
+                                        onClick={handleConfirmUsernameChange}
+                                        className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                                    >
+                                        {savingUsername
+                                            ? "Menyimpan..."
+                                            : "Ya, Ubah Username"}
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
