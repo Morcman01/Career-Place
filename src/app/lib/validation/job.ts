@@ -94,6 +94,8 @@ export function validateCreateJobListing(
 
     if (description.length < 10) {
         fieldErrors.description = "Deskripsi pekerjaan minimal 10 karakter.";
+    } else if (description.length > 5000) {
+        fieldErrors.description = "Deskripsi pekerjaan maksimal 5000 karakter.";
     }
 
     if (!jobType) {
@@ -108,10 +110,18 @@ export function validateCreateJobListing(
 
     if (!province) {
         fieldErrors.province = "Provinsi wajib diisi.";
+    } else if (province.length > 100) {
+        fieldErrors.province = "Provinsi maksimal 100 karakter.";
     }
 
     if (!city) {
         fieldErrors.city = "Kota atau kabupaten wajib diisi.";
+    } else if (city.length > 100) {
+        fieldErrors.city = "Kota atau kabupaten maksimal 100 karakter.";
+    }
+
+    if (address && address.length > 300) {
+        fieldErrors.address = "Alamat lengkap maksimal 300 karakter.";
     }
 
     const categoryId = parseOptionalInt(body.categoryId ?? body.category_id);
@@ -119,16 +129,23 @@ export function validateCreateJobListing(
         fieldErrors.categoryId = "Kategori pekerjaan tidak valid.";
     }
 
+    const MAX_SALARY = 1_000_000_000;
     const salaryMin = parseOptionalInt(body.salaryMin ?? body.salary_min);
-    if (salaryMin === "invalid" || (salaryMin !== null && salaryMin < 0)) {
+    if (
+        salaryMin === "invalid" ||
+        (salaryMin !== null && (salaryMin < 0 || salaryMin > MAX_SALARY))
+    ) {
         fieldErrors.salaryMin =
-            "Gaji minimum harus berupa angka bulat non-negatif.";
+            "Gaji minimum harus berupa angka bulat antara 0 dan 1.000.000.000.";
     }
 
     const salaryMax = parseOptionalInt(body.salaryMax ?? body.salary_max);
-    if (salaryMax === "invalid" || (salaryMax !== null && salaryMax < 0)) {
+    if (
+        salaryMax === "invalid" ||
+        (salaryMax !== null && (salaryMax < 0 || salaryMax > MAX_SALARY))
+    ) {
         fieldErrors.salaryMax =
-            "Gaji maksimum harus berupa angka bulat non-negatif.";
+            "Gaji maksimum harus berupa angka bulat antara 0 dan 1.000.000.000.";
     }
 
     if (
@@ -147,9 +164,11 @@ export function validateCreateJobListing(
     if (
         parsedWorkers === "invalid" ||
         parsedWorkers === null ||
-        parsedWorkers < 1
+        parsedWorkers < 1 ||
+        parsedWorkers > 1000
     ) {
-        fieldErrors.workersNeeded = "Jumlah pekerja dibutuhkan minimal 1.";
+        fieldErrors.workersNeeded =
+            "Jumlah pekerja dibutuhkan harus antara 1 dan 1000.";
     }
 
     const latitude = parseOptionalFloat(body.latitude);

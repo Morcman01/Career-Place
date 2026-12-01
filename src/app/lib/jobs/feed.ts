@@ -1,7 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AuthenticatedUser } from "@/app/lib/supabase/auth";
 import { getDisplayName } from "@/app/lib/supabase/auth";
-import { getUserProfileLocation } from "@/app/lib/supabase/profile";
+import {
+    getUserProfileLocation,
+    resolveAvatarUrl,
+    resolveUsername,
+} from "@/app/lib/supabase/profile";
 import { getJobCategories } from "@/app/lib/jobs/categories";
 import {
     calculateDistanceKm,
@@ -56,6 +60,8 @@ export type JobFeedResult = {
     jobs: JobListingItem[];
     categories?: JobCategory[];
     userName?: string;
+    userUsername?: string;
+    userAvatarUrl?: string | null;
     userLocation: UserLocationSummary;
 };
 
@@ -87,9 +93,12 @@ export function parseJobFeedParams(
     const salaryMinParam = parseNonNegativeNumber(searchParams.get("salaryMin"));
     const salaryMaxParam = parseNonNegativeNumber(searchParams.get("salaryMax"));
     const radiusParam = parseNonNegativeNumber(searchParams.get("radiusKm"));
-    const province = searchParams.get("province")?.trim() ?? "";
-    const city = searchParams.get("city")?.trim() ?? "";
-    const searchQuery = searchParams.get("q")?.trim().toLowerCase() ?? "";
+    const province = (searchParams.get("province")?.trim() ?? "").slice(0, 100);
+    const city = (searchParams.get("city")?.trim() ?? "").slice(0, 100);
+    const searchQuery = (searchParams.get("q")?.trim().toLowerCase() ?? "").slice(
+        0,
+        100
+    );
     const sort = searchParams.get("sort")?.trim() ?? "";
     const limitParam = searchParams.get("limit")?.trim() ?? "";
     const includeMeta = searchParams.get("includeMeta") !== "0";
@@ -197,11 +206,20 @@ export async function queryJobsFeed(
     const buildMeta = (
         categories: JobCategory[],
         profile: Awaited<ReturnType<typeof getUserProfileLocation>> | null | undefined
-    ): Pick<JobFeedResult, "categories" | "userName"> =>
+    ): Pick<
+        JobFeedResult,
+        "categories" | "userName" | "userUsername" | "userAvatarUrl"
+    > =>
         params.includeMeta
             ? {
                   categories,
                   userName: getDisplayName(user, profile?.full_name),
+                  userUsername: resolveUsername(
+                      user,
+                      profile?.username,
+                      profile?.full_name
+                  ),
+                  userAvatarUrl: resolveAvatarUrl(user, profile?.avatar_url),
               }
             : {};
 

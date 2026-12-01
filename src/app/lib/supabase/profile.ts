@@ -1,14 +1,72 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { AuthenticatedUser } from "@/app/lib/supabase/auth";
 
 export type ProfileCompletionStatus = "completed" | "incomplete" | "error";
 
 export type UserProfileLocation = {
+    username: string | null;
     full_name: string | null;
+    avatar_url: string | null;
     province: string | null;
     city: string | null;
     latitude: number | null;
     longitude: number | null;
 };
+
+export type UserProfileDetails = {
+    id: string;
+    email: string;
+    username: string;
+    fullName: string;
+    avatarUrl: string | null;
+    birthDate: string;
+    gender: "male" | "female" | "";
+    province: string;
+    city: string;
+    phone: string;
+};
+
+export function resolveAvatarUrl(
+    user: AuthenticatedUser,
+    profileAvatarUrl?: string | null
+): string | null {
+    const candidates = [
+        profileAvatarUrl,
+        user.user_metadata?.avatar_url,
+        user.user_metadata?.picture,
+    ];
+    for (const candidate of candidates) {
+        if (typeof candidate === "string" && candidate.trim()) {
+            return candidate.trim();
+        }
+    }
+    return null;
+}
+
+export function resolveUsername(
+    user: AuthenticatedUser,
+    profileUsername?: string | null,
+    profileFullName?: string | null
+): string {
+    const emailPrefix =
+        typeof user.email === "string" && user.email.includes("@")
+            ? user.email.split("@")[0]
+            : "";
+    const candidates = [
+        profileUsername,
+        user.user_metadata?.username,
+        emailPrefix,
+        profileFullName,
+        user.user_metadata?.full_name,
+        user.user_metadata?.name,
+    ];
+    for (const candidate of candidates) {
+        if (typeof candidate === "string" && candidate.trim()) {
+            return candidate.trim();
+        }
+    }
+    return "Pengguna";
+}
 
 const COMPLETED_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const LOCATION_CACHE_TTL_MS = 60 * 1000; // 1 minute
@@ -49,7 +107,7 @@ export async function checkUserProfileCompleted(
     const { data: profile, error } = await supabase
         .from("profiles")
         .select(
-            "profile_completed, full_name, birth_date, gender, province, city, phone, latitude, longitude"
+            "profile_completed, username, full_name, avatar_url, birth_date, gender, province, city, phone, latitude, longitude"
         )
         .eq("id", userId)
         .maybeSingle();
@@ -72,7 +130,9 @@ export async function checkUserProfileCompleted(
     pruneMapIfNeeded(locationProfileCache);
     locationProfileCache.set(userId, {
         data: {
+            username: profile.username ?? null,
             full_name: profile.full_name ?? null,
+            avatar_url: profile.avatar_url ?? null,
             province: profile.province ?? null,
             city: profile.city ?? null,
             latitude:
@@ -102,15 +162,6 @@ export async function checkUserProfileCompleted(
     return "incomplete";
 }
 
-export async function isUserProfileCompleted(
-    supabase: SupabaseClient,
-    userId: string,
-    options?: { bypassCache?: boolean }
-): Promise<boolean> {
-    const status = await checkUserProfileCompleted(supabase, userId, options);
-    return status === "completed";
-}
-
 export async function getUserProfileLocation(
     supabase: SupabaseClient,
     userId: string
@@ -122,7 +173,9 @@ export async function getUserProfileLocation(
 
     const { data, error } = await supabase
         .from("profiles")
-        .select("full_name, province, city, latitude, longitude")
+        .select(
+            "username, full_name, avatar_url, province, city, latitude, longitude"
+        )
         .eq("id", userId)
         .maybeSingle();
 
@@ -136,7 +189,9 @@ export async function getUserProfileLocation(
 
     const location: UserProfileLocation | null = data
         ? {
+              username: data.username ?? null,
               full_name: data.full_name ?? null,
+              avatar_url: data.avatar_url ?? null,
               province: data.province ?? null,
               city: data.city ?? null,
               latitude: typeof data.latitude === "number" ? data.latitude : null,
@@ -148,6 +203,42 @@ export async function getUserProfileLocation(
     pruneMapIfNeeded(locationProfileCache);
     locationProfileCache.set(userId, { data: location, cachedAt: Date.now() });
     return location;
+}
+
+export async function getUserProfileDetails(
+    supabase: SupabaseClient,
+    user: AuthenticatedUser
+): Promise<{ profile: UserProfileDetails; error: null } | { profile: null; error: string }> {
+    const { data, error } = await supabase
+        .from("profiles")
+        .select(
+            "username, full_name, avatar_url, birth_date, gender, province, city, phone"
+        )
+        .eq("id", user.id)
+        .maybeSingle();
+
+    if (error) {
+        return { profile: null, error: error.message };
+    }
+
+    const gender: "male" | "female" | "" =
+        data?.gender === "male" || data?.gender === "female" ? data.gender : "";
+
+    return {
+        profile: {
+            id: user.id,
+            email: user.email ?? "",
+            username: resolveUsername(user, data?.username, data?.full_name),
+            fullName: data?.full_name ?? "",
+            avatarUrl: resolveAvatarUrl(user, data?.avatar_url),
+            birthDate: data?.birth_date ?? "",
+            gender,
+            province: data?.province ?? "",
+            city: data?.city ?? "",
+            phone: data?.phone ?? "",
+        },
+        error: null,
+    };
 }
 
 export async function getPostAuthRedirectPath(

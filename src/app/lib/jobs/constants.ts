@@ -7,10 +7,10 @@ export const JOB_TYPE_OPTIONS = [
 ] as const;
 
 export const SALARY_PERIOD_OPTIONS = [
-    { value: "hourly", label: "Per jam" },
-    { value: "daily", label: "Per hari" },
-    { value: "weekly", label: "Per minggu" },
-    { value: "monthly", label: "Per bulan" },
+    { value: "hour", label: "Per jam" },
+    { value: "day", label: "Per hari" },
+    { value: "week", label: "Per minggu" },
+    { value: "month", label: "Per bulan" },
     { value: "project", label: "Per proyek" },
 ] as const;
 
@@ -68,11 +68,15 @@ const JOB_TYPE_LABELS: Record<string, string> = Object.fromEntries(
 );
 
 const SALARY_PERIOD_LABELS: Record<string, string> = {
+    hour: "jam",
+    day: "hari",
+    week: "minggu",
+    month: "bulan",
+    project: "proyek",
     hourly: "jam",
     daily: "hari",
     weekly: "minggu",
     monthly: "bulan",
-    project: "proyek",
 };
 
 export function getJobTypeLabel(jobType: string): string {

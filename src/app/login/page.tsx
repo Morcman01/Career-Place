@@ -5,9 +5,16 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import GoogleAuthButton from "@/app/components/GoogleAuthButton";
 
+const OAUTH_ERROR_MESSAGES: Record<string, string> = {
+    oauth_denied: "Login dengan Google dibatalkan atau ditolak.",
+    oauth_failed: "Gagal memverifikasi sesi login. Silakan coba lagi.",
+    oauth_missing_code: "Kode autentikasi tidak ditemukan. Silakan coba lagi.",
+};
+
 function LoginForm() {
     const searchParams = useSearchParams();
-    const oauthError = searchParams.get("error") ?? "";
+    const rawOAuthError = searchParams.get("error") ?? "";
+    const oauthError = OAUTH_ERROR_MESSAGES[rawOAuthError] ?? "";
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");

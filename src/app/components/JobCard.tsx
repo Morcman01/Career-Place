@@ -1,62 +1,12 @@
 import {
     getJobTypeLabel,
-    getSalaryPeriodLabel,
     type JobListingItem,
 } from "@/app/lib/jobs/constants";
-
-const rupiahFormatter = new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-});
-
-const shortDateFormatter = new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-});
-
-function formatRupiah(amount: number): string {
-    return rupiahFormatter.format(amount);
-}
-
-function formatSalary(job: JobListingItem): string {
-    const period = getSalaryPeriodLabel(job.salary_period);
-    const suffix = period ? ` / ${period}` : "";
-
-    if (job.salary_min !== null && job.salary_max !== null) {
-        if (job.salary_min === job.salary_max) {
-            return `${formatRupiah(job.salary_min)}${suffix}`;
-        }
-        return `${formatRupiah(job.salary_min)} - ${formatRupiah(job.salary_max)}${suffix}`;
-    }
-    if (job.salary_min !== null) {
-        return `Mulai ${formatRupiah(job.salary_min)}${suffix}`;
-    }
-    if (job.salary_max !== null) {
-        return `Hingga ${formatRupiah(job.salary_max)}${suffix}`;
-    }
-    return "Gaji dirahasiakan";
-}
-
-function formatRelativeDate(isoDate: string): string {
-    const timestamp = new Date(isoDate).getTime();
-    if (Number.isNaN(timestamp)) return "";
-    const diffMs = Date.now() - timestamp;
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-    if (diffHours < 1) return "Baru saja";
-    if (diffHours < 24) return `${diffHours} jam lalu`;
-    const diffDays = Math.floor(diffHours / 24);
-    if (diffDays === 1) return "Kemarin";
-    if (diffDays < 7) return `${diffDays} hari lalu`;
-    return shortDateFormatter.format(new Date(timestamp));
-}
-
-function formatStartDate(dateStr: string): string {
-    const parsed = new Date(`${dateStr}T00:00:00`);
-    if (Number.isNaN(parsed.getTime())) return dateStr;
-    return shortDateFormatter.format(parsed);
-}
+import {
+    formatRelativeDate,
+    formatSalaryRange,
+    formatShortDate,
+} from "@/app/lib/format";
 
 export default function JobCard({ job }: { job: JobListingItem }) {
     return (
@@ -95,7 +45,11 @@ export default function JobCard({ job }: { job: JobListingItem }) {
                 </div>
 
                 <p className="text-sm font-semibold text-gray-900">
-                    {formatSalary(job)}
+                    {formatSalaryRange(
+                        job.salary_min,
+                        job.salary_max,
+                        job.salary_period
+                    )}
                 </p>
 
                 <p className="line-clamp-2 text-sm text-gray-600">
@@ -107,7 +61,7 @@ export default function JobCard({ job }: { job: JobListingItem }) {
                 <div className="flex flex-wrap items-center gap-3">
                     <span>Butuh {job.workers_needed} orang</span>
                     {job.start_date && (
-                        <span>Mulai {formatStartDate(job.start_date)}</span>
+                        <span>Mulai {formatShortDate(job.start_date)}</span>
                     )}
                 </div>
                 <span suppressHydrationWarning>

@@ -121,6 +121,11 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: error.message }, { status: 400 });
         }
         if (error.code === "42501") {
+            console.warn("[jobs] INSERT 42501:", {
+                message: error.message,
+                details: error.details,
+                hint: error.hint,
+            });
             return NextResponse.json(
                 {
                     error: "Kamu tidak memiliki izin untuk membuat lowongan ini.",
@@ -128,7 +133,11 @@ export async function POST(request: Request) {
                 { status: 403 }
             );
         }
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        console.warn("[jobs] INSERT failed:", error.code, error.message);
+        return NextResponse.json(
+            { error: "Gagal membuat lowongan kerja. Silakan coba lagi." },
+            { status: 500 }
+        );
     }
 
     return NextResponse.json({ job }, { status: 201 });
