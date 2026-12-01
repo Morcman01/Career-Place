@@ -5,6 +5,7 @@ import {
     resolveAvatarUrl,
     resolveUsername,
 } from "@/app/lib/supabase/profile";
+import { getCurrentUserModerationState } from "@/app/lib/auth/require-admin";
 import { getJobCategories } from "@/app/lib/jobs/categories";
 import { calculateDistanceKm } from "@/app/lib/jobs/geo";
 import {
@@ -32,6 +33,8 @@ export type MyJobApplicationSummary = {
 export type JobDetailData = {
     job: JobListingItem;
     isOwner: boolean;
+    isStaff: boolean;
+    moderationStatus: string;
     myApplication: MyJobApplicationSummary | null;
     currentUser: {
         username: string;
@@ -56,7 +59,7 @@ export async function getJobListingDetail(
         };
     }
 
-    const [jobRes, categoriesRes, viewerProfile, countMap, myAppRes] =
+    const [jobRes, categoriesRes, viewerProfile, viewerModState, countMap, myAppRes] =
         await Promise.all([
             supabase
                 .from("job_listings")
@@ -65,6 +68,7 @@ export async function getJobListingDetail(
                 .maybeSingle(),
             getJobCategories(supabase),
             getUserProfileLocation(supabase, user.id),
+            getCurrentUserModerationState(supabase, user.id),
             fetchJobApplicationCounts(supabase, [jobId]),
             supabase
                 .from("applications")
@@ -73,6 +77,17 @@ export async function getJobListingDetail(
                 .eq("applicant_id", user.id)
                 .maybeSingle(),
         ]);
+
+    if (viewerModState.moderationStatus === "removed") {
+        return {
+            ok: false,
+            notFound: false,
+            error: "Akunmu sedang diblokir dan tidak dapat melihat lowongan kerja.",
+        };
+    }
+
+    const isStaff =
+        viewerModState.role === "admin" || viewerModState.role === "moderator";
 
     if (jobRes.error) {
         console.warn("[jobs/detail] query failed:", jobRes.error.message);
@@ -85,6 +100,31 @@ export async function getJobListingDetail(
 
     const rawJob = jobRes.data as RawJobRow | null;
     if (!rawJob) {
+        return {
+            ok: false,
+            notFound: true,
+            error: "Lowongan kerja tidak ditemukan atau sudah tidak tersedia.",
+        };
+    }
+
+    // Check moderation_status gracefully (handles pre-migration schemas cleanly)
+    let moderationStatus = "active";
+    const modRes = await supabase
+        .from("job_listings")
+        .select("moderation_status")
+        .eq("id", jobId)
+        .maybeSingle();
+    if (!modRes.error && typeof modRes.data?.moderation_status === "string") {
+        moderationStatus = modRes.data.moderation_status;
+    }
+
+    const isOwner = rawJob.employer_id === user.id;
+    const isHiddenFromViewer =
+        moderationStatus !== "active" &&
+        !isStaff &&
+        !(isOwner && moderationStatus !== "removed");
+
+    if (isHiddenFromViewer) {
         return {
             ok: false,
             notFound: true,
@@ -142,8 +182,10 @@ export async function getJobListingDetail(
     return {
         ok: true,
         data: {
-            job,
-            isOwner: rawJob.employer_id === user.id,
+            job: { ...job, moderation_status: moderationStatus },
+            isOwner,
+            isStaff,
+            moderationStatus,
             myApplication,
             currentUser: {
                 username: resolveUsername(

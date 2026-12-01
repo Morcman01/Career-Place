@@ -86,6 +86,10 @@ export default function HomeJobFeed({
     const [avatarUrl, setAvatarUrl] = useState<string | null>(
         initialData?.userAvatarUrl ?? null
     );
+    const [currentUserId, setCurrentUserId] = useState(
+        initialData?.currentUserId ?? ""
+    );
+    const [isStaff, setIsStaff] = useState(Boolean(initialData?.isStaff));
     const [metaLoaded, setMetaLoaded] = useState(Boolean(initialData));
     const metaLoadedRef = useRef(Boolean(initialData));
     const [categories, setCategories] = useState<JobCategory[]>(
@@ -188,6 +192,12 @@ export default function HomeJobFeed({
                 ) {
                     setAvatarUrl(data.userAvatarUrl);
                 }
+                if (typeof data.currentUserId === "string") {
+                    setCurrentUserId(data.currentUserId);
+                }
+                if (typeof data.isStaff === "boolean") {
+                    setIsStaff(data.isStaff);
+                }
                 if (Array.isArray(data.categories)) {
                     setCategories(data.categories);
                     metaLoadedRef.current = true;
@@ -268,6 +278,7 @@ export default function HomeJobFeed({
                         <UserProfileMenu
                             username={username}
                             avatarUrl={avatarUrl}
+                            isStaff={isStaff}
                         />
                     </div>
                 </div>
@@ -435,7 +446,11 @@ export default function HomeJobFeed({
                             ) : (
                                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                                     {result.jobs.map((job) => (
-                                        <JobCard key={job.id} job={job} />
+                                        <JobCard
+                                            key={job.id}
+                                            job={job}
+                                            currentUserId={currentUserId}
+                                        />
                                     ))}
                                 </div>
                             )}

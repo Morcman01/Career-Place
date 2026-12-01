@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/app/lib/supabase/server";
 import { getAuthenticatedUser } from "@/app/lib/supabase/auth";
 import { getUserProfileDetails } from "@/app/lib/supabase/profile";
+import { getCurrentUserModerationState } from "@/app/lib/auth/require-admin";
 import UserProfileView from "@/app/components/UserProfileView";
 
 export default async function ProfilePage() {
@@ -20,7 +21,10 @@ export default async function ProfilePage() {
         redirect("/login");
     }
 
-    const { profile, error } = await getUserProfileDetails(supabase, user);
+    const [{ profile, error }, modState] = await Promise.all([
+        getUserProfileDetails(supabase, user),
+        getCurrentUserModerationState(supabase, user.id),
+    ]);
     if (error || !profile) {
         return (
             <UserProfileView
@@ -30,5 +34,14 @@ export default async function ProfilePage() {
         );
     }
 
-    return <UserProfileView initialProfile={profile} initialError="" />;
+    const isStaff =
+        modState.role === "admin" || modState.role === "moderator";
+
+    return (
+        <UserProfileView
+            initialProfile={profile}
+            initialError=""
+            isStaff={isStaff}
+        />
+    );
 }

@@ -67,6 +67,7 @@ export type JobListingItem = {
     is_urgent: boolean;
     start_date: string | null;
     status: string;
+    moderation_status?: string;
     expires_at: string | null;
     created_at: string;
     updated_at: string;

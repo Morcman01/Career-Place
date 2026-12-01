@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import UserAvatar from "@/app/components/UserAvatar";
 import UserProfileMenu from "@/app/components/UserProfileMenu";
+import ReportButton from "@/app/components/ReportButton";
 import { getJobTypeLabel } from "@/app/lib/jobs/constants";
 import {
     formatRelativeDate,
@@ -236,6 +237,7 @@ export default function JobDetailView({
                         <UserProfileMenu
                             username={navUsername}
                             avatarUrl={navAvatarUrl}
+                            isStaff={data.isStaff}
                         />
                     </div>
                 </div>
@@ -245,6 +247,22 @@ export default function JobDetailView({
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start">
                     {/* Left Column: Complete Job Information + Apply */}
                     <div className="space-y-6 lg:col-span-2">
+                        {data.moderationStatus === "pending_review" && (
+                            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
+                                Lowongan ini sedang dalam antrean peninjauan moderator dan belum tampil di daftar publik.
+                            </div>
+                        )}
+                        {data.isStaff &&
+                            (data.moderationStatus === "shadowbanned" ||
+                                data.moderationStatus === "removed") && (
+                                <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">
+                                    Status moderasi (khusus staff):{" "}
+                                    <strong className="uppercase">
+                                        {data.moderationStatus}
+                                    </strong>
+                                </div>
+                            )}
+
                         <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div className="space-y-2">
@@ -289,23 +307,32 @@ export default function JobDetailView({
                                     </div>
                                 </div>
 
-                                {/* Applicant Counter Pill */}
-                                <div className="flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700">
-                                    <svg
-                                        className="h-4 w-4"
-                                        fill="none"
-                                        viewBox="0 0 24 24"
-                                        stroke="currentColor"
-                                        strokeWidth={2}
-                                        aria-hidden="true"
-                                    >
-                                        <path
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                            d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"
+                                {/* Applicant Counter Pill + Report Job Button */}
+                                <div className="flex flex-col items-end gap-2">
+                                    <div className="flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700">
+                                        <svg
+                                            className="h-4 w-4"
+                                            fill="none"
+                                            viewBox="0 0 24 24"
+                                            stroke="currentColor"
+                                            strokeWidth={2}
+                                            aria-hidden="true"
+                                        >
+                                            <path
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"
+                                            />
+                                        </svg>
+                                        <span>{applicantCount} pelamar</span>
+                                    </div>
+                                    {!isOwner && (
+                                        <ReportButton
+                                            targetType="job"
+                                            targetId={job.id}
+                                            targetLabel={job.title}
                                         />
-                                    </svg>
-                                    <span>{applicantCount} pelamar</span>
+                                    )}
                                 </div>
                             </div>
 
@@ -529,15 +556,23 @@ export default function JobDetailView({
                             </h2>
 
                             <div className="mt-4 flex items-center gap-3.5">
-                                <UserAvatar
-                                    name={employerName}
-                                    avatarUrl={job.employer?.avatar_url ?? null}
-                                    size="lg"
-                                />
+                                <Link
+                                    href={`/users/${job.employer_id}`}
+                                    className="shrink-0"
+                                >
+                                    <UserAvatar
+                                        name={employerName}
+                                        avatarUrl={job.employer?.avatar_url ?? null}
+                                        size="lg"
+                                    />
+                                </Link>
                                 <div className="min-w-0 flex-1">
-                                    <p className="truncate text-base font-bold text-gray-900">
+                                    <Link
+                                        href={`/users/${job.employer_id}`}
+                                        className="block truncate text-base font-bold text-gray-900 hover:text-blue-600"
+                                    >
                                         {employerName}
-                                    </p>
+                                    </Link>
                                     {job.employer?.username && (
                                         <p className="truncate text-xs text-gray-500">
                                             @{job.employer.username}
@@ -549,6 +584,26 @@ export default function JobDetailView({
                                         </p>
                                     )}
                                 </div>
+                            </div>
+
+                            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
+                                <Link
+                                    href={`/users/${job.employer_id}`}
+                                    className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                                >
+                                    Lihat Profil
+                                </Link>
+                                {!isOwner && (
+                                    <ReportButton
+                                        targetType="profile"
+                                        targetId={job.employer_id}
+                                        targetLabel={
+                                            job.employer?.username
+                                                ? `@${job.employer.username}`
+                                                : employerName
+                                        }
+                                    />
+                                )}
                             </div>
                         </section>
 

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/app/lib/supabase/server";
 import { requireAuthenticatedUser } from "@/app/lib/supabase/auth";
 import { checkUserProfileCompleted } from "@/app/lib/supabase/profile";
+import { isUserBanned } from "@/app/lib/auth/require-admin";
 import {
     detectCvFileType,
     isContentLengthTooLarge,
@@ -22,6 +23,13 @@ export async function POST(request: Request) {
     const supabase = await createClient();
     const auth = await requireAuthenticatedUser(supabase);
     if (auth.response) return auth.response;
+
+    if (await isUserBanned(supabase, auth.user.id)) {
+        return NextResponse.json(
+            { error: "Akunmu sedang diblokir dan tidak dapat melamar pekerjaan." },
+            { status: 403 }
+        );
+    }
 
     const profileStatus = await checkUserProfileCompleted(
         supabase,

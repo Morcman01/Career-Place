@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/app/lib/supabase/server";
 import { requireAuthenticatedUser } from "@/app/lib/supabase/auth";
+import { isUserBanned } from "@/app/lib/auth/require-admin";
 import { getJobCategories } from "@/app/lib/jobs/categories";
 import type { JobCategory } from "@/app/lib/jobs/constants";
 import type {
@@ -43,6 +44,13 @@ export async function GET() {
     const supabase = await createClient();
     const auth = await requireAuthenticatedUser(supabase);
     if (auth.response) return auth.response;
+
+    if (await isUserBanned(supabase, auth.user.id)) {
+        return NextResponse.json(
+            { error: "Akunmu sedang diblokir." },
+            { status: 403 }
+        );
+    }
 
     let migrationWarning: string | undefined;
 

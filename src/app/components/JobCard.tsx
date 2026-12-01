@@ -1,5 +1,6 @@
 import Link from "next/link";
 import UserAvatar from "@/app/components/UserAvatar";
+import ReportButton from "@/app/components/ReportButton";
 import {
     getJobTypeLabel,
     type JobListingItem,
@@ -11,8 +12,15 @@ import {
 } from "@/app/lib/format";
 import { getPublicProfileDisplayName } from "@/app/lib/dashboard/types";
 
-export default function JobCard({ job }: { job: JobListingItem }) {
+export default function JobCard({
+    job,
+    currentUserId,
+}: {
+    job: JobListingItem;
+    currentUserId?: string;
+}) {
     const employerName = getPublicProfileDisplayName(job.employer);
+    const isOwner = Boolean(currentUserId && currentUserId === job.employer_id);
 
     return (
         <Link
@@ -110,9 +118,19 @@ export default function JobCard({ job }: { job: JobListingItem }) {
                             <span>Mulai {formatShortDate(job.start_date)}</span>
                         )}
                     </div>
-                    <span suppressHydrationWarning>
-                        {formatRelativeDate(job.created_at)}
-                    </span>
+                    <div className="flex items-center gap-2">
+                        <span suppressHydrationWarning>
+                            {formatRelativeDate(job.created_at)}
+                        </span>
+                        {!isOwner && (
+                            <ReportButton
+                                targetType="job"
+                                targetId={job.id}
+                                targetLabel={job.title}
+                                compact
+                            />
+                        )}
+                    </div>
                 </div>
             </article>
         </Link>

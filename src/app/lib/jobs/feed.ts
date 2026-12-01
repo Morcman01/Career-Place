@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AuthenticatedUser } from "@/app/lib/supabase/auth";
 import { getDisplayName } from "@/app/lib/supabase/auth";
+import { getCurrentUserModerationState } from "@/app/lib/auth/require-admin";
 import {
     getUserProfileLocation,
     resolveAvatarUrl,
@@ -106,6 +107,8 @@ export type JobFeedResult = {
     userName?: string;
     userUsername?: string;
     userAvatarUrl?: string | null;
+    currentUserId?: string;
+    isStaff?: boolean;
     userLocation: UserLocationSummary;
 };
 
@@ -249,10 +252,16 @@ export async function queryJobsFeed(
 
     const buildMeta = (
         categories: JobCategory[],
-        profile: Awaited<ReturnType<typeof getUserProfileLocation>> | null | undefined
+        profile: Awaited<ReturnType<typeof getUserProfileLocation>> | null | undefined,
+        isStaff = false
     ): Pick<
         JobFeedResult,
-        "categories" | "userName" | "userUsername" | "userAvatarUrl"
+        | "categories"
+        | "userName"
+        | "userUsername"
+        | "userAvatarUrl"
+        | "currentUserId"
+        | "isStaff"
     > =>
         params.includeMeta
             ? {
@@ -268,6 +277,8 @@ export async function queryJobsFeed(
                       profile?.full_name
                   ),
                   userAvatarUrl: resolveAvatarUrl(user, profile?.avatar_url),
+                  currentUserId: user.id,
+                  isStaff,
               }
             : {};
 
@@ -473,15 +484,23 @@ export async function queryJobsFeed(
         : params.limit;
     query = query.limit(dbLimit);
 
-    const [jobsRes, finalCategoriesRes, finalUserProfile] = await Promise.all([
-        query,
-        categoriesRes
-            ? Promise.resolve(categoriesRes)
-            : getJobCategories(supabase),
-        userProfile !== undefined
-            ? Promise.resolve(userProfile)
-            : getUserProfileLocation(supabase, user.id),
-    ]);
+    const [jobsRes, finalCategoriesRes, finalUserProfile, viewerModState] =
+        await Promise.all([
+            query,
+            categoriesRes
+                ? Promise.resolve(categoriesRes)
+                : getJobCategories(supabase),
+            userProfile !== undefined
+                ? Promise.resolve(userProfile)
+                : getUserProfileLocation(supabase, user.id),
+            params.includeMeta
+                ? getCurrentUserModerationState(supabase, user.id)
+                : Promise.resolve(null),
+        ]);
+
+    const viewerIsStaff =
+        viewerModState?.role === "admin" ||
+        viewerModState?.role === "moderator";
 
     if (jobsRes.error) {
         return { ok: false, error: jobsRes.error.message };
@@ -594,6 +613,43 @@ export async function queryJobsFeed(
         });
     }
 
+    // Keep public feed restricted to active listings (while letting original authors
+    // still see their own shadowbanned / pending_review listings without tipping them off)
+    if (!params.mine) {
+        const modCheckRes = await supabase
+            .from("job_listings")
+            .select("id, moderation_status")
+            .in(
+                "id",
+                items.map((j) => j.id)
+            );
+        if (!modCheckRes.error && Array.isArray(modCheckRes.data)) {
+            const modMap = new Map<string, string>(
+                (
+                    modCheckRes.data as {
+                        id: string;
+                        moderation_status: string;
+                    }[]
+                ).map((r) => [r.id, r.moderation_status])
+            );
+            items = items
+                .map((j) => ({
+                    ...j,
+                    moderation_status: modMap.get(j.id) ?? "active",
+                }))
+                .filter((j) => {
+                    if (j.moderation_status === "active") return true;
+                    if (
+                        j.employer_id === user.id &&
+                        j.moderation_status !== "removed"
+                    ) {
+                        return true;
+                    }
+                    return false;
+                });
+        }
+    }
+
     if (items.length > params.limit) {
         items = items.slice(0, params.limit);
     }
@@ -629,7 +685,7 @@ export async function queryJobsFeed(
         ok: true,
         data: {
             jobs: items,
-            ...buildMeta(categories, finalUserProfile),
+            ...buildMeta(categories, finalUserProfile, viewerIsStaff),
             userLocation,
         },
     };
