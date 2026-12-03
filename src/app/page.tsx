@@ -3,6 +3,7 @@ import { createClient } from "@/app/lib/supabase/server";
 import { getAuthenticatedUser } from "@/app/lib/supabase/auth";
 import { parseJobFeedParams, queryJobsFeed } from "@/app/lib/jobs/feed";
 import HomeJobFeed from "@/app/components/HomeJobFeed";
+import ChatbotWidget from "@/app/components/ChatbotWidget";
 
 export default async function HomePage() {
     const supabase = await createClient();
@@ -30,5 +31,10 @@ export default async function HomePage() {
         return <HomeJobFeed initialData={null} initialError={result.error} />;
     }
 
-    return <HomeJobFeed initialData={result.data} initialError="" />;
+    return (
+        <>
+            <HomeJobFeed initialData={result.data} initialError="" />
+            <ChatbotWidget />
+        </>
+    );
 }
