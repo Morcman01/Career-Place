@@ -180,9 +180,11 @@ export async function requireAuthenticatedUser(
 
 export function getDisplayName(
     user: AuthenticatedUser,
-    profileFullName?: string | null
+    profileFullName?: string | null,
+    profileUsername?: string | null
 ): string {
     const candidates = [
+        profileUsername,
         user.user_metadata?.username,
         user.user_metadata?.full_name,
         user.user_metadata?.name,

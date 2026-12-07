@@ -1,28 +1,37 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/app/lib/supabase/server";
 import { getPostAuthRedirectPath } from "@/app/lib/supabase/profile";
+import { validateUsernameInput } from "@/app/lib/validation/profile";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request: Request) {
     const body = await request.json().catch(() => null);
-    const username = typeof body?.username === "string" ? body.username.trim() : "";
-    const email = typeof body?.email === "string" ? body.email.trim() : "";
-    const password = typeof body?.password === "string" ? body.password : "";
-
-    if (username.length < 3) {
+    const usernameCheck = validateUsernameInput(body?.username);
+    if (!usernameCheck.ok) {
         return NextResponse.json(
-            { error: "Username minimal 3 karakter." },
+            { error: usernameCheck.error },
             { status: 400 }
         );
     }
-    if (!email) {
+    const username = usernameCheck.username;
+    const email = typeof body?.email === "string" ? body.email.trim() : "";
+    const password = typeof body?.password === "string" ? body.password : "";
+    if (!email || email.length > 254 || !EMAIL_RE.test(email)) {
         return NextResponse.json(
-            { error: "Email wajib diisi." },
+            { error: "Format email tidak valid." },
             { status: 400 }
         );
     }
     if (password.length < 8) {
         return NextResponse.json(
             { error: "Password minimal 8 karakter." },
+            { status: 400 }
+        );
+    }
+    if (password.length > 128) {
+        return NextResponse.json(
+            { error: "Password maksimal 128 karakter." },
             { status: 400 }
         );
     }
@@ -33,7 +42,7 @@ export async function POST(request: Request) {
         password,
         options: { data: { username } },
     });
-    
+
     if (error) {
         if (error.message.includes("Database error saving new user")) {
             return NextResponse.json(

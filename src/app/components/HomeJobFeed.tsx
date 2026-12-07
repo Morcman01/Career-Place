@@ -1,120 +1,72 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-} from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
-import BrandLogo from "@/app/components/BrandLogo";
-import LogoutButton from "@/app/components/LogoutButton";
+import UserProfileMenu from "@/app/components/UserProfileMenu";
 import JobCard from "@/app/components/JobCard";
-import JobDetailModal from "@/app/components/JobDetailModal";
+import WorkExperienceSection from "@/app/components/WorkExperienceSection";
+import MyJobsSection from "@/app/components/MyJobsSection";
+import UserRatingsSection from "@/app/components/UserRatingsSection";
 import JobFilterDropdown, {
     EMPTY_JOB_FILTERS,
     countActiveFilters,
     type JobFilters,
 } from "@/app/components/JobFilterDropdown";
-import {
-    SORT_OPTIONS,
-    type JobCategory,
-    type JobListingItem,
-    type JobTab,
+import type {
+    JobCategory,
+    JobListingItem,
+    JobTab,
 } from "@/app/lib/jobs/constants";
 import type { JobFeedResult, UserLocationSummary } from "@/app/lib/jobs/feed";
 
 const INITIAL_QUERY_KEY = "tab=terbaru";
-const SAVED_STORAGE_KEY = "careerplace:saved-job-ids";
-const EMPTY_SAVED_IDS: string[] = [];
 
-let savedIdsCache: string[] = EMPTY_SAVED_IDS;
-let savedIdsCacheLoaded = false;
-const savedIdsSubscribers = new Set<() => void>();
+type SidebarSection = "feed" | "pengalaman" | "loker-ku" | "rating";
 
-function readSavedIdsFromStorage(): string[] {
-    try {
-        const raw = window.localStorage.getItem(SAVED_STORAGE_KEY);
-        if (!raw) return EMPTY_SAVED_IDS;
-        const parsed: unknown = JSON.parse(raw);
-        if (!Array.isArray(parsed)) return EMPTY_SAVED_IDS;
-        const ids = parsed.filter(
-            (item): item is string => typeof item === "string"
-        );
-        return ids.length > 0 ? ids : EMPTY_SAVED_IDS;
-    } catch {
-        return EMPTY_SAVED_IDS;
-    }
-}
-
-function getSavedIdsSnapshot(): string[] {
-    if (!savedIdsCacheLoaded && typeof window !== "undefined") {
-        savedIdsCache = readSavedIdsFromStorage();
-        savedIdsCacheLoaded = true;
-    }
-    return savedIdsCache;
-}
-
-function getSavedIdsServerSnapshot(): string[] {
-    return EMPTY_SAVED_IDS;
-}
-
-function subscribeSavedIds(onChange: () => void): () => void {
-    savedIdsSubscribers.add(onChange);
-
-    function handleStorage(event: StorageEvent) {
-        if (event.key !== SAVED_STORAGE_KEY) return;
-        savedIdsCache = readSavedIdsFromStorage();
-        savedIdsCacheLoaded = true;
-        onChange();
-    }
-
-    window.addEventListener("storage", handleStorage);
-    return () => {
-        savedIdsSubscribers.delete(onChange);
-        window.removeEventListener("storage", handleStorage);
-    };
-}
-
-function persistSavedIds(ids: string[]) {
-    savedIdsCache = ids;
-    savedIdsCacheLoaded = true;
-    try {
-        window.localStorage.setItem(SAVED_STORAGE_KEY, JSON.stringify(ids));
-    } catch {
-        // Storage may be unavailable; keep the in-memory snapshot.
-    }
-    for (const notify of savedIdsSubscribers) notify();
-}
+const SIDEBAR_ITEMS: {
+    id: SidebarSection;
+    label: string;
+    description: string;
+}[] = [
+    {
+        id: "feed",
+        label: "Lowongan Kerja",
+        description: "Jelajahi loker terbaru & terdekat",
+    },
+    {
+        id: "pengalaman",
+        label: "Pengalaman Kerja-Ku",
+        description: "CV PDF & riwayat diterima",
+    },
+    {
+        id: "loker-ku",
+        label: "Loker-Ku",
+        description: "Lowongan buatanmu & pelamar",
+    },
+    {
+        id: "rating",
+        label: "Rating dan Ulasan",
+        description: "Penilaian pekerja & pemberi kerja",
+    },
+];
 
 const TABS: { id: JobTab; label: string; description: string }[] = [
     {
         id: "terbaru",
         label: "Loker Terbaru",
-        description: "Lowongan 7 hari terakhir",
+        description: "Lowongan yang dibuat dalam 7 hari terakhir.",
     },
     {
         id: "terdekat",
         label: "Loker Terdekat",
-        description: "Sekitar domisilimu",
+        description: "Lowongan di sekitar area tempat tinggalmu.",
     },
     {
         id: "urgent",
         label: "Loker Urgent",
-        description: "Butuh pekerja cepat",
+        description: "Lowongan yang membutuhkan pekerja segera.",
     },
-];
-
-const QUICK_PROVINCES = [
-    "DI Yogyakarta",
-    "DKI Jakarta",
-    "Jawa Barat",
-    "Jawa Timur",
 ];
 
 type HomeJobFeedProps = {
@@ -128,6 +80,17 @@ export default function HomeJobFeed({
 }: HomeJobFeedProps) {
     const router = useRouter();
     const [name, setName] = useState(initialData?.userName ?? "");
+    const [username, setUsername] = useState(
+        initialData?.userUsername ?? initialData?.userName ?? ""
+    );
+    const [avatarUrl, setAvatarUrl] = useState<string | null>(
+        initialData?.userAvatarUrl ?? null
+    );
+    const [currentUserId, setCurrentUserId] = useState(
+        initialData?.currentUserId ?? ""
+    );
+    const [isStaff, setIsStaff] = useState(Boolean(initialData?.isStaff));
+    const [metaLoaded, setMetaLoaded] = useState(Boolean(initialData));
     const metaLoadedRef = useRef(Boolean(initialData));
     const [categories, setCategories] = useState<JobCategory[]>(
         initialData?.categories ?? []
@@ -136,20 +99,12 @@ export default function HomeJobFeed({
         useState<UserLocationSummary | null>(
             initialData?.userLocation ?? null
         );
+    const [activeSection, setActiveSection] = useState<SidebarSection>("feed");
     const [activeTab, setActiveTab] = useState<JobTab>("terbaru");
-    const [savedOnly, setSavedOnly] = useState(false);
-    const savedIds = useSyncExternalStore(
-        subscribeSavedIds,
-        getSavedIdsSnapshot,
-        getSavedIdsServerSnapshot
-    );
     const [searchInput, setSearchInput] = useState("");
     const [searchQuery, setSearchQuery] = useState("");
     const [filters, setFilters] = useState<JobFilters>(EMPTY_JOB_FILTERS);
     const [retryCounter, setRetryCounter] = useState(0);
-    const [modalJob, setModalJob] = useState<JobListingItem | null>(null);
-    const [toastMessage, setToastMessage] = useState("");
-    const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const [result, setResult] = useState<{
         key: string;
@@ -165,12 +120,6 @@ export default function HomeJobFeed({
     const skipInitialFetchRef = useRef(Boolean(initialData || initialError));
 
     useEffect(() => {
-        return () => {
-            if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-        };
-    }, []);
-
-    useEffect(() => {
         const timer = setTimeout(() => {
             setSearchQuery(searchInput.trim());
         }, 300);
@@ -179,7 +128,7 @@ export default function HomeJobFeed({
 
     const queryString = useMemo(() => {
         const params = new URLSearchParams();
-        if (!savedOnly) params.set("tab", activeTab);
+        params.set("tab", activeTab);
         if (searchQuery) params.set("q", searchQuery);
         if (filters.categoryId) params.set("categoryId", filters.categoryId);
         if (filters.salaryMin) params.set("salaryMin", filters.salaryMin);
@@ -195,7 +144,7 @@ export default function HomeJobFeed({
         if (filters.radiusKm) params.set("radiusKm", filters.radiusKm);
         if (filters.sort) params.set("sort", filters.sort);
         return params.toString();
-    }, [activeTab, savedOnly, searchQuery, filters]);
+    }, [activeTab, searchQuery, filters]);
 
     const requestKey =
         retryCounter > 0 ? `${queryString}#${retryCounter}` : queryString;
@@ -232,9 +181,27 @@ export default function HomeJobFeed({
                 if (typeof data.userName === "string") {
                     setName(data.userName);
                 }
+                if (typeof data.userUsername === "string") {
+                    setUsername(data.userUsername);
+                } else if (typeof data.userName === "string") {
+                    setUsername((prev) => prev || data.userName);
+                }
+                if (
+                    typeof data.userAvatarUrl === "string" ||
+                    data.userAvatarUrl === null
+                ) {
+                    setAvatarUrl(data.userAvatarUrl);
+                }
+                if (typeof data.currentUserId === "string") {
+                    setCurrentUserId(data.currentUserId);
+                }
+                if (typeof data.isStaff === "boolean") {
+                    setIsStaff(data.isStaff);
+                }
                 if (Array.isArray(data.categories)) {
                     setCategories(data.categories);
                     metaLoadedRef.current = true;
+                    setMetaLoaded(true);
                 }
                 if (data.userLocation) {
                     setUserLocation(data.userLocation);
@@ -260,447 +227,244 @@ export default function HomeJobFeed({
         return () => controller.abort();
     }, [queryString, requestKey, router]);
 
-    const showToast = useCallback((message: string) => {
-        setToastMessage(message);
-        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-        toastTimerRef.current = setTimeout(() => setToastMessage(""), 2800);
-    }, []);
-
+    const activeTabMeta = TABS.find((t) => t.id === activeTab)!;
     const activeFilterCount = countActiveFilters(filters);
-    const hasAnySearchOrFilter =
-        activeFilterCount > 0 || searchQuery !== "";
+    const hasAnySearchOrFilter = activeFilterCount > 0 || searchQuery !== "";
 
-    const locationLabel = [userLocation?.city, userLocation?.province]
-        .filter(Boolean)
-        .join(", ");
-
-    const provinceOptions = useMemo(() => {
-        const options = [...QUICK_PROVINCES];
-        const current = filters.province.trim();
-        const profileProvince = userLocation?.province?.trim();
-        if (current && !options.includes(current)) options.unshift(current);
-        if (
-            profileProvince &&
-            !options.includes(profileProvince) &&
-            profileProvince !== current
-        ) {
-            options.push(profileProvince);
-        }
-        return options;
-    }, [filters.province, userLocation?.province]);
-
-    const visibleJobs = savedOnly
-        ? result.jobs.filter((job) => savedIds.includes(job.id))
-        : result.jobs;
-
-    const activeTabMeta = TABS.find((tab) => tab.id === activeTab) ?? TABS[0];
-
-    let statusLabel = activeTabMeta.label;
-    let statusDescription = activeTabMeta.description;
-    if (savedOnly) {
-        statusLabel = "Lowongan Tersimpan";
-        statusDescription = "Daftar loker yang kamu tandai";
-    } else if (activeTab === "terdekat") {
-        statusDescription = locationLabel
-            ? `Radius ≤ ${filters.radiusKm || 25} km dari ${locationLabel}`
-            : "Lengkapi domisili agar loker terdekat aktif";
-    } else if (activeTab === "urgent") {
-        statusDescription = "Membutuhkan pekerja secepatnya";
-    } else {
-        statusDescription = "Lowongan 7 hari terakhir";
-    }
-
-    function handleTabChange(tab: JobTab) {
-        setActiveTab(tab);
-        setSavedOnly(false);
-    }
-
-    function handleToggleSave(jobId: string) {
-        const wasSaved = savedIds.includes(jobId);
-        const next = wasSaved
-            ? savedIds.filter((id) => id !== jobId)
-            : [...savedIds, jobId];
-        persistSavedIds(next);
-        showToast(
-            wasSaved
-                ? "Lowongan dihapus dari Tersimpan."
-                : "Lowongan disimpan ke Tersimpan."
-        );
-    }
+    const locationSubtitle =
+        activeTab === "terdekat" &&
+        (userLocation?.city || userLocation?.province)
+            ? `Menampilkan lowongan di sekitar ${[
+                  userLocation.city,
+                  userLocation.province,
+              ]
+                  .filter(Boolean)
+                  .join(", ")}.`
+            : activeTabMeta.description;
 
     function handleClearAll() {
         setSearchInput("");
         setSearchQuery("");
         setFilters(EMPTY_JOB_FILTERS);
-        setSavedOnly(false);
-        setActiveTab("terbaru");
     }
 
     function handleRetry() {
         setRetryCounter((prev) => prev + 1);
     }
 
-    function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        setSearchQuery(searchInput.trim());
-        showToast("Daftar lowongan diperbarui.");
-    }
-
-    const handleCloseModal = useCallback(() => {
-        setModalJob(null);
-    }, []);
-
-    const handleContactOwner = useCallback(() => {
-        showToast(
-            "Info kontak pemilik belum tersedia. Simpan loker ini dulu, ya!"
-        );
-    }, [showToast]);
-
     return (
-        <div className="page-shell">
-            <header className="site-header">
-                <div className="container nav-wrap">
-                    <BrandLogo />
-
-                    <div className="header-actions">
-                        <button
-                            type="button"
-                            className={`btn-saved-toggle${
-                                savedOnly ? " active" : ""
-                            }`}
-                            onClick={() => setSavedOnly((prev) => !prev)}
-                            title="Lihat lowongan tersimpan"
-                            aria-pressed={savedOnly}
+        <div className="min-h-screen bg-gray-50">
+            <header className="border-b border-gray-200 bg-white">
+                <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4">
+                    <div>
+                        <h1 className="text-xl font-bold text-gray-900">
+                            CareerPlace
+                        </h1>
+                        <p className="text-sm text-gray-600">
+                            {metaLoaded
+                                ? name
+                                    ? `Halo, ${name}!`
+                                    : "Selamat datang!"
+                                : "Memuat..."}
+                        </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                        <Link
+                            href="/jobs/create"
+                            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
                         >
-                            <svg
-                                width="15"
-                                height="15"
-                                viewBox="0 0 20 20"
-                                fill="none"
-                                aria-hidden="true"
-                            >
-                                <path
-                                    d="M5 3.5C5 2.67 5.67 2 6.5 2H13.5C14.33 2 15 2.67 15 3.5V17.5L10 14.3L5 17.5V3.5Z"
-                                    stroke="currentColor"
-                                    strokeWidth="1.8"
-                                    strokeLinejoin="round"
-                                />
-                            </svg>
-                            <span>Tersimpan</span>
-                            <span className="saved-badge">{savedIds.length}</span>
-                        </button>
-
-                        <Link href="/jobs/create" className="btn-primary">
-                            + Buat Loker
+                            Buat Lowongan
                         </Link>
-
-                        <LogoutButton />
+                        <UserProfileMenu
+                            username={username}
+                            avatarUrl={avatarUrl}
+                            isStaff={isStaff}
+                        />
                     </div>
                 </div>
             </header>
 
-            <main className="container">
-                <section className="hero-banner">
-                    <div className="hero-top">
-                        <div className="hero-copy">
-                            <div className="hero-kicker">
-                                <span className="hero-kicker-dot" />
-                                Tanpa CV wajib · Langsung lamar ke pemilik usaha
-                            </div>
-                            <h1>
-                                Cari <em>kerja nyata</em> di kedai, toko, &amp;
-                                acara sekitar kamu.
-                            </h1>
-                            <p>
-                                Dari shift barista, kru konser akhir pekan, jaga
-                                toko thrift, sampai kurir lokal. Upah dan jadwal
-                                ditulis jujur di depan — pilih tab Terbaru,
-                                Terdekat, atau Urgent.
-                            </p>
-                        </div>
-
-                        <div className="hero-mascot-note">
-                            <Image
-                                src="/images/mascot-antena.jpg"
-                                alt="Si Antena Careerplace"
-                                width={56}
-                                height={56}
-                                className="mascot-img"
-                            />
-                            <p>
-                                <strong>
-                                    {name ? `Halo, ${name}!` : "Halo, Sobat Careerplace!"}
-                                </strong>
-                                {locationLabel
-                                    ? `Domisili: ${locationLabel}. Tab Terdekat otomatis mengurutkan loker dalam radius ${filters.radiusKm || 25} km dari profilmu.`
-                                    : "Lengkapi domisili di profilmu agar tab Loker Terdekat aktif otomatis."}
-                            </p>
-                        </div>
-                    </div>
-
-                    <form className="search-dock" onSubmit={handleSearchSubmit}>
-                        <input
-                            type="search"
-                            value={searchInput}
-                            onChange={(e) => setSearchInput(e.target.value)}
-                            placeholder="Cari posisi, deskripsi, kategori, atau kota..."
-                            aria-label="Cari lowongan"
-                        />
-                        <select
-                            value={filters.province}
-                            onChange={(e) =>
-                                setFilters((prev) => ({
-                                    ...prev,
-                                    province: e.target.value,
-                                }))
-                            }
-                            aria-label="Pilih provinsi"
-                        >
-                            <option value="">Semua Provinsi</option>
-                            {provinceOptions.map((province) => (
-                                <option key={province} value={province}>
-                                    {province}
-                                </option>
-                            ))}
-                        </select>
-                        <button type="submit" className="btn-primary">
-                            Cari Loker
-                        </button>
-                    </form>
-                </section>
-
-                <section
-                    className="filter-row"
-                    aria-label="Tab Lowongan & Filter"
+            <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 lg:flex-row lg:items-start">
+                {/* Left Sidebar */}
+                <aside
+                    aria-label="Menu navigasi utama"
+                    className="w-full shrink-0 lg:sticky lg:top-6 lg:w-64"
                 >
-                    <nav
-                        className="trail-nav"
-                        aria-label="Tab Lowongan Careerplace"
-                    >
-                        <svg
-                            className="trail-curve-svg"
-                            viewBox="0 0 460 44"
-                            preserveAspectRatio="none"
-                            aria-hidden="true"
-                        >
-                            <path
-                                d="M 16 20 C 78 6, 128 38, 198 25 C 268 12, 336 37, 444 19"
-                                fill="none"
-                                stroke="#D6CFC9"
-                                strokeWidth="1.2"
-                                strokeOpacity="0.65"
-                            />
-                            <path
-                                d="M 16 20 C 78 6, 128 38, 198 25 C 268 12, 336 37, 444 19"
-                                fill="none"
-                                stroke="#C81E1E"
-                                strokeWidth="1.65"
-                                strokeOpacity="0.42"
-                                strokeDasharray="4 6"
-                                strokeLinecap="round"
-                            />
-                            <circle
-                                cx="148"
-                                cy="29"
-                                r="1.7"
-                                fill="#C81E1E"
-                                fillOpacity="0.52"
-                            />
-                            <circle
-                                cx="160"
-                                cy="28"
-                                r="1.3"
-                                fill="#C81E1E"
-                                fillOpacity="0.36"
-                            />
-                            <circle
-                                cx="305"
-                                cy="25"
-                                r="1.7"
-                                fill="#C81E1E"
-                                fillOpacity="0.52"
-                            />
-                            <circle
-                                cx="318"
-                                cy="27"
-                                r="1.3"
-                                fill="#C81E1E"
-                                fillOpacity="0.36"
-                            />
-                        </svg>
-
-                        {TABS.map((tab) => (
-                            <button
-                                key={tab.id}
-                                type="button"
-                                className={`nav-stop${
-                                    !savedOnly && activeTab === tab.id
-                                        ? " active"
-                                        : ""
-                                }`}
-                                data-tip={tab.description}
-                                aria-pressed={!savedOnly && activeTab === tab.id}
-                                onClick={() => handleTabChange(tab.id)}
-                            >
-                                <span className="trail-node" /> {tab.label}
-                            </button>
-                        ))}
+                    <nav className="rounded-xl border border-gray-200 bg-white p-2 shadow-sm">
+                        <p className="px-3 pb-2 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+                            Menu
+                        </p>
+                        <ul className="space-y-1">
+                            {SIDEBAR_ITEMS.map((item) => {
+                                const isActive = activeSection === item.id;
+                                return (
+                                    <li key={item.id}>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setActiveSection(item.id)
+                                            }
+                                            aria-current={
+                                                isActive ? "page" : undefined
+                                            }
+                                            className={`w-full rounded-lg px-3 py-2.5 text-left transition ${
+                                                isActive
+                                                    ? "bg-blue-50 text-blue-700"
+                                                    : "text-gray-700 hover:bg-gray-50 hover:text-gray-900"
+                                            }`}
+                                        >
+                                            <p className="text-sm font-semibold">
+                                                {item.label}
+                                            </p>
+                                            <p
+                                                className={`mt-0.5 text-xs ${
+                                                    isActive
+                                                        ? "text-blue-600/80"
+                                                        : "text-gray-500"
+                                                }`}
+                                            >
+                                                {item.description}
+                                            </p>
+                                        </button>
+                                    </li>
+                                );
+                            })}
+                        </ul>
                     </nav>
+                </aside>
 
-                    <div className="toolbar-right">
-                        <select
-                            className="sort-select"
-                            aria-label="Urutkan lowongan"
-                            value={filters.sort}
-                            onChange={(e) =>
-                                setFilters((prev) => ({
-                                    ...prev,
-                                    sort: e.target.value,
-                                }))
-                            }
-                        >
-                            <option value="">Urutkan: Default tab</option>
-                            {SORT_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                </option>
-                            ))}
-                        </select>
+                {/* Main Content Area */}
+                <main className="min-w-0 flex-1 space-y-6">
+                    {activeSection === "feed" && (
+                        <>
+                            <section className="space-y-4">
+                                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                    <div
+                                        role="tablist"
+                                        aria-label="Kategori daftar lowongan"
+                                        className="inline-flex rounded-xl border border-gray-200 bg-white p-1 shadow-sm"
+                                    >
+                                        {TABS.map((tab) => {
+                                            const isActive =
+                                                activeTab === tab.id;
+                                            return (
+                                                <button
+                                                    key={tab.id}
+                                                    type="button"
+                                                    role="tab"
+                                                    aria-selected={isActive}
+                                                    onClick={() =>
+                                                        setActiveTab(tab.id)
+                                                    }
+                                                    className={`rounded-lg px-3.5 py-2 text-sm font-medium transition ${
+                                                        isActive
+                                                            ? "bg-blue-600 text-white shadow-sm"
+                                                            : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                                                    }`}
+                                                >
+                                                    {tab.label}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
 
-                        <JobFilterDropdown
-                            categories={categories}
-                            filters={filters}
-                            onApply={setFilters}
-                            onReset={() => setFilters(EMPTY_JOB_FILTERS)}
-                            locationLabel={locationLabel || undefined}
-                        />
-                    </div>
-                </section>
+                                    <div className="flex items-center gap-2">
+                                        <input
+                                            type="search"
+                                            value={searchInput}
+                                            onChange={(e) =>
+                                                setSearchInput(e.target.value)
+                                            }
+                                            placeholder="Cari judul atau lokasi..."
+                                            aria-label="Cari lowongan"
+                                            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 sm:w-56"
+                                        />
+                                        <JobFilterDropdown
+                                            categories={categories}
+                                            filters={filters}
+                                            onApply={setFilters}
+                                            onReset={() =>
+                                                setFilters(EMPTY_JOB_FILTERS)
+                                            }
+                                        />
+                                    </div>
+                                </div>
 
-                <div className="feed-status-bar">
-                    <span>
-                        <strong>{statusLabel}</strong> · {statusDescription}
-                    </span>
-                    {!loading && (
-                        <span>
-                            Menampilkan{" "}
-                            <strong>{visibleJobs.length}</strong> lowongan
-                        </span>
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-600">
+                                    <p>{locationSubtitle}</p>
+                                    {!loading && !result.error && (
+                                        <p className="text-xs text-gray-500">
+                                            {result.jobs.length} lowongan
+                                            ditemukan
+                                        </p>
+                                    )}
+                                </div>
+                            </section>
+
+                            {loading ? (
+                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                    {[1, 2, 3, 4].map((n) => (
+                                        <div
+                                            key={n}
+                                            className="h-44 animate-pulse rounded-xl border border-gray-200 bg-white p-5"
+                                        />
+                                    ))}
+                                </div>
+                            ) : result.error ? (
+                                <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center">
+                                    <p className="text-sm text-red-700">
+                                        {result.error}
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={handleRetry}
+                                        className="mt-3 rounded-lg border border-red-300 bg-white px-4 py-1.5 text-sm font-medium text-red-700 hover:bg-red-100"
+                                    >
+                                        Coba Lagi
+                                    </button>
+                                </div>
+                            ) : result.jobs.length === 0 ? (
+                                <div className="rounded-xl border border-gray-200 bg-white p-10 text-center">
+                                    <p className="font-medium text-gray-900">
+                                        Belum ada lowongan yang sesuai
+                                    </p>
+                                    <p className="mt-1 text-sm text-gray-500">
+                                        {hasAnySearchOrFilter
+                                            ? "Coba ubah atau reset filter pencarianmu."
+                                            : "Belum ada lowongan tersedia untuk tab ini saat ini."}
+                                    </p>
+                                    {hasAnySearchOrFilter && (
+                                        <button
+                                            type="button"
+                                            onClick={handleClearAll}
+                                            className="mt-4 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                                        >
+                                            Reset Filter
+                                        </button>
+                                    )}
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                    {result.jobs.map((job) => (
+                                        <JobCard
+                                            key={job.id}
+                                            job={job}
+                                            currentUserId={currentUserId}
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                        </>
                     )}
-                </div>
 
-                <section className="jobs-grid" aria-label="Daftar Lowongan Kerja">
-                    {loading ? (
-                        [1, 2, 3, 4].map((item) => (
-                            <div key={item} className="skeleton-card" />
-                        ))
-                    ) : result.error ? (
-                        <div className="empty-state">
-                            <Image
-                                src="/images/mascot-antena.jpg"
-                                alt="Maskot Careerplace"
-                                width={68}
-                                height={68}
-                                className="mascot-img"
-                            />
-                            <h2 className="empty-state-error">
-                                Gagal memuat lowongan
-                            </h2>
-                            <p>{result.error}</p>
-                            <button
-                                type="button"
-                                className="btn-primary"
-                                onClick={handleRetry}
-                            >
-                                Coba Lagi
-                            </button>
-                        </div>
-                    ) : visibleJobs.length === 0 ? (
-                        <div className="empty-state">
-                            <Image
-                                src="/images/mascot-antena.jpg"
-                                alt="Maskot Careerplace"
-                                width={68}
-                                height={68}
-                                className="mascot-img"
-                            />
-                            <h2>
-                                {savedOnly && savedIds.length === 0
-                                    ? "Belum ada loker tersimpan"
-                                    : "Belum ada loker yang cocok di filter ini"}
-                            </h2>
-                            <p>
-                                {savedOnly && savedIds.length === 0
-                                    ? "Ketuk ikon bookmark di kartu lowongan untuk menyimpannya ke daftar Tersimpan."
-                                    : savedOnly
-                                      ? "Loker yang kamu simpan belum cocok dengan pencarian atau filter saat ini."
-                                      : hasAnySearchOrFilter
-                                        ? "Coba ubah tab, perluas radius jarak, atau reset filter untuk melihat semua lowongan aktif."
-                                        : "Belum ada lowongan tersedia untuk tab ini saat ini."}
-                            </p>
-                            <button
-                                type="button"
-                                className="btn-primary"
-                                onClick={handleClearAll}
-                            >
-                                {savedOnly
-                                    ? "Jelajahi Semua Loker"
-                                    : "Reset Semua Filter"}
-                            </button>
-                        </div>
-                    ) : (
-                        visibleJobs.map((job) => (
-                            <JobCard
-                                key={job.id}
-                                job={job}
-                                saved={savedIds.includes(job.id)}
-                                onToggleSave={handleToggleSave}
-                                onOpen={setModalJob}
-                            />
-                        ))
+                    {activeSection === "pengalaman" && (
+                        <WorkExperienceSection />
                     )}
-                </section>
 
-                <section className="owner-banner">
-                    <div className="owner-left">
-                        <Image
-                            src="/images/mascot-antena.jpg"
-                            alt="Maskot Careerplace"
-                            width={64}
-                            height={64}
-                            className="mascot-img"
-                        />
-                        <div>
-                            <h3>
-                                Punya kedai, toko, atau acara yang butuh tim
-                                tambahan?
-                            </h3>
-                            <p>
-                                Buat loker gratis di Careerplace — atur gaji,
-                                jumlah pekerja, dan tanggal mulai, lalu kelola
-                                pelamar langsung dari satu akun.
-                            </p>
-                        </div>
-                    </div>
-                    <Link href="/jobs/create" className="btn-primary">
-                        + Buat Loker Gratis
-                    </Link>
-                </section>
-            </main>
+                    {activeSection === "loker-ku" && <MyJobsSection />}
 
-            {modalJob && (
-                <JobDetailModal
-                    job={modalJob}
-                    onClose={handleCloseModal}
-                    onContact={handleContactOwner}
-                />
-            )}
-
-            <div
-                className={`toast${toastMessage ? " show" : ""}`}
-                aria-live="polite"
-            >
-                {toastMessage}
+                    {activeSection === "rating" && <UserRatingsSection />}
+                </main>
             </div>
         </div>
     );

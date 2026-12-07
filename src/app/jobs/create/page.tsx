@@ -178,7 +178,11 @@ export default function CreateJobPage() {
                 return;
             }
 
-            setSuccess("Lowongan kerja berhasil dibuat!");
+            setSuccess(
+                typeof data.notice === "string" && data.notice
+                    ? data.notice
+                    : "Lowongan kerja berhasil dibuat!"
+            );
             setTitle("");
             setCategoryId("");
             setJobType("");

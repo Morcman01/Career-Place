@@ -1,0 +1,174 @@
+{
+  "platform": {
+    "name": "CareerPlace",
+    "summary": "CareerPlace adalah platform pencarian dan pemasangan lowongan kerja yang membantu pencari kerja menemukan pekerjaan sesuai minat, lokasi, dan ketersediaan waktu, serta membantu pemberi kerja memasang lowongan dengan cepat.",
+    "tabs": [
+      {
+        "name": "Loker Terbaru",
+        "description": "Menampilkan lowongan kerja yang dibuat dalam 7 hari terakhir."
+      },
+      {
+        "name": "Loker Terdekat",
+        "description": "Menampilkan lowongan di sekitar kota dan provinsi tempat tinggal yang diisi pengguna di profil."
+      },
+      {
+        "name": "Loker Urgent",
+        "description": "Menampilkan lowongan yang sedang membutuhkan pekerja secepatnya."
+      }
+    ],
+    "filters": [
+      "Kata kunci judul atau lokasi",
+      "Kategori pekerjaan",
+      "Kisaran gaji minimum dan maksimum",
+      "Periode gaji (per jam, per hari, per minggu, per bulan, per proyek)",
+      "Jenis pekerjaan (full-time, part-time, harian, freelance, kontrak)",
+      "Provinsi, kota, dan radius jarak (5 km sampai 100 km)",
+      "Urutan (terbaru, gaji tertinggi, gaji terendah, mulai paling dekat)"
+    ],
+    "applicationRules": [
+      "Hanya bisa melamar lowongan yang berstatus terbuka.",
+      "Tidak bisa melamar lowongan yang dibuat oleh diri sendiri.",
+      "Tidak bisa melamar dua kali pada lowongan yang sama.",
+      "Catatan lamaran bersifat opsional dengan batas maksimal 1000 karakter.",
+      "Unggah CV bersifat opsional dengan format PDF, DOC, atau DOCX dan ukuran maksimal 5 MB."
+    ],
+    "createJobFlow": "Pemberi kerja dapat klik tombol Buat Lowongan di halaman utama, lalu mengisi judul, kategori, jenis pekerjaan, deskripsi, gaji, periode gaji, jumlah pekerja dibutuhkan, provinsi, kota, alamat, tanggal mulai, batas waktu, serta menandai Urgent bila mendesak.",
+    "accountFlow": "Pengguna dapat mendaftar dan masuk memakai email serta kata sandi atau akun Google. Pengguna baru wajib melengkapi profil (nama lengkap, tanggal lahir, jenis kelamin, provinsi, kota, dan nomor HP) sebelum menggunakan CareerPlace."
+  },
+  "jobTypes": [
+    {
+      "code": "full_time",
+      "label": "Penuh waktu (Full-time)",
+      "bestFor": "Pencari kerja yang sudah siap bekerja penuh setiap hari kerja dan menginginkan penghasilan tetap bulanan."
+    },
+    {
+      "code": "part_time",
+      "label": "Paruh waktu (Part-time)",
+      "bestFor": "Mahasiswa atau orang yang punya kesibukan lain dan hanya bisa bekerja beberapa jam atau beberapa hari dalam seminggu."
+    },
+    {
+      "code": "daily",
+      "label": "Harian",
+      "bestFor": "Orang yang butuh penghasilan cepat, pekerjaan event, jaga stand, bantu operasional, atau kerja lepas jangka pendek."
+    },
+    {
+      "code": "freelance",
+      "label": "Freelance",
+      "bestFor": "Orang yang punya keahlian spesifik seperti desain, tulis artikel, edit video, admin media sosial, atau pemrograman dan ingin kerja fleksibel per proyek."
+    },
+    {
+      "code": "contract",
+      "label": "Kontrak",
+      "bestFor": "Pencari kerja yang siap bekerja dalam jangka waktu tertentu sesuai kesepakatan proyek atau perusahaan."
+    }
+  ],
+  "careerGuides": [
+    {
+      "id": "cari-kecocokan-kerja",
+      "topic": "Menentukan pekerjaan yang cocok dengan diri sendiri",
+      "keywords": [
+        "cocok",
+        "bingung",
+        "kerja apa",
+        "minat",
+        "skill",
+        "bakat",
+        "passion",
+        "konsultasi",
+        "saran kerja",
+        "rekomendasi"
+      ],
+      "guidance": "Untuk menentukan pekerjaan yang cocok, kenali 3 hal utama: keahlian atau kebiasaan yang paling nyaman dilakukan, waktu yang tersedia (penuh waktu atau paruh waktu), dan target penghasilan. Jika suka bertemu orang, posisi kasir, barista, SPG, atau customer service cocok dicoba. Jika lebih nyaman di depan layar, posisi admin, desain, operator data, atau freelance digital lebih pas. Jika suka pekerjaan lapangan, kurir, teknisi, atau kru event bisa jadi pilihan."
+    },
+    {
+      "id": "mahasiswa-dan-pemula",
+      "topic": "Kerja untuk mahasiswa atau pemula tanpa pengalaman",
+      "keywords": [
+        "mahasiswa",
+        "kuliah",
+        "fresh graduate",
+        "pemula",
+        "belum ada pengalaman",
+        "tanpa pengalaman",
+        "lulusan baru",
+        "smk",
+        "sma"
+      ],
+      "guidance": "Jika masih kuliah atau belum punya pengalaman kerja formal, mulai dari pekerjaan Part-time, Harian, atau Freelance agar jadwal tidak bentrok dan tetap membangun pengalaman. Tulis pengalaman organisasi, kepanitiaan, tugas proyek, atau keahlian praktis di CV dan catatan lamaran. Di CareerPlace, gunakan filter jenis pekerjaan Paruh waktu atau Harian serta tab Loker Terdekat supaya hemat ongkos dan waktu."
+    },
+    {
+      "id": "tips-cv-dan-lamaran",
+      "topic": "Membuat CV dan catatan lamaran yang menarik",
+      "keywords": [
+        "cv",
+        "resume",
+        "lamar",
+        "melamar",
+        "lamaran",
+        "catatan",
+        "portofolio",
+        "apply"
+      ],
+      "guidance": "Buat CV maksimal 1 sampai 2 halaman dalam format PDF agar rapi dan ukurannya tetap di bawah 5 MB. Cantumkan data diri singkat, pendidikan terakhir, keahlian utama yang relevan dengan posisi, serta pengalaman kerja, magang, atau proyek. Untuk catatan lamaran di CareerPlace (maksimal 1000 karakter), tulis 3 sampai 5 kalimat singkat yang menjelaskan alasan tertarik, keahlian yang cocok, dan kesiapan mulai bekerja."
+    },
+    {
+      "id": "persiapan-interview",
+      "topic": "Persiapan wawancara kerja",
+      "keywords": [
+        "interview",
+        "wawancara",
+        "tes kerja",
+        "ditanya",
+        "perkenalan",
+        "hrd"
+      ],
+      "guidance": "Sebelum wawancara, pelajari deskripsi pekerjaan yang dilamar, siapkan perkenalan diri singkat sekitar 1 menit (latar belakang, keahlian, dan tujuan melamar), serta siapkan contoh hal yang pernah dikerjakan. Datang tepat waktu, berpakaian rapi sesuai jenis pekerjaan, dan siapkan 1 atau 2 pertanyaan sopan tentang jam kerja atau tugas harian."
+    },
+    {
+      "id": "gaji-dan-negosiasi",
+      "topic": "Memahami sistem gaji dan memilih upah",
+      "keywords": [
+        "gaji",
+        "upah",
+        "bayaran",
+        "negosiasi",
+        "umr",
+        "umk",
+        "tarif"
+      ],
+      "guidance": "Sesuaikan ekspektasi gaji dengan lokasi, jenis pekerjaan, jam kerja, dan pengalaman. Di CareerPlace tersedia periode gaji per jam, per hari, per minggu, per bulan, dan per proyek. Gunakan filter rentang gaji dan periode gaji agar pencarian sesuai targetmu. Saat menanyakan gaji, tanyakan dengan sopan setelah memahami tanggung jawab pekerjaannya."
+    },
+    {
+      "id": "membuat-lowongan",
+      "topic": "Tips membuat lowongan kerja bagi pemberi kerja",
+      "keywords": [
+        "buat lowongan",
+        "pasang lowongan",
+        "buat loker",
+        "pasang loker",
+        "rekrut",
+        "cari pekerja",
+        "cari karyawan",
+        "deskripsi lowongan"
+      ],
+      "guidance": "Agar lowongan cepat mendapat pelamar yang tepat, tulis judul posisi yang spesifik, jelaskan tugas utama, jam kerja, syarat wajib, lokasi kerja, serta kisaran dan periode gaji secara transparan. Di CareerPlace, buka menu Buat Lowongan dan aktifkan tanda Urgent hanya jika pekerja memang dibutuhkan segera."
+    },
+    {
+      "id": "fitur-careerplace",
+      "topic": "Cara menggunakan fitur CareerPlace",
+      "keywords": [
+        "careerplace",
+        "filter",
+        "terbaru",
+        "terdekat",
+        "urgent",
+        "daftar",
+        "login",
+        "profil",
+        "onboarding",
+        "cari loker"
+      ],
+      "guidance": "Di CareerPlace kamu bisa memakai tab Loker Terbaru (7 hari terakhir), Loker Terdekat (berdasarkan kota dan provinsi di profil), dan Loker Urgent (butuh cepat). Pakai kotak pencarian dan tombol Filter untuk menyaring kategori, gaji, jenis kerja, lokasi, dan radius jarak. Untuk memasang lowongan, klik tombol Buat Lowongan di kanan atas."
+    }
+  ]
+}

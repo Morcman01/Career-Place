@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuthenticatedUser } from "@/app/lib/supabase/auth";
 import { checkUserProfileCompleted } from "@/app/lib/supabase/profile";
+import { isUserBanned } from "@/app/lib/auth/require-admin";
 
 function redirectTo(
     request: NextRequest,
@@ -48,11 +49,22 @@ export async function proxy(request: NextRequest) {
     const isAuthPage =
         pathname.startsWith("/login") || pathname.startsWith("/register");
     const isOnboarding = pathname.startsWith("/onboarding");
+    const isBannedPage = pathname.startsWith("/banned");
 
     if (!user) {
         if (transientError) return response;
         if (isAuthPage) return response;
         return redirectTo(request, response, "/login");
+    }
+
+    const banned = await isUserBanned(supabase, user.id);
+    if (banned) {
+        if (isBannedPage) return response;
+        return redirectTo(request, response, "/banned");
+    }
+
+    if (isBannedPage) {
+        return redirectTo(request, response, "/");
     }
 
     const profileStatus = await checkUserProfileCompleted(supabase, user.id);
