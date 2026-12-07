@@ -1,119 +1,128 @@
+"use client";
+
 import {
-    getJobTypeLabel,
-    getSalaryPeriodLabel,
-    type JobListingItem,
+  getJobTypeLabel,
+  type JobListingItem,
 } from "@/app/lib/jobs/constants";
+import {
+  formatDistanceKm,
+  formatWageShort,
+} from "@/app/components/job-format";
 
-const rupiahFormatter = new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-});
+type JobCardProps = {
+  job: JobListingItem;
+  saved: boolean;
+  onToggleSave: (jobId: string) => void;
+  onOpen: (job: JobListingItem) => void;
+};
 
-const shortDateFormatter = new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-});
+export default function JobCard({
+  job,
+  saved,
+  onToggleSave,
+  onOpen,
+}: JobCardProps) {
+  const wage = formatWageShort(job);
+  const meta = [
+    job.city,
+    job.province,
+    job.distance_km !== null ? formatDistanceKm(job.distance_km) : null,
+    getJobTypeLabel(job.job_type),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
-function formatRupiah(amount: number): string {
-    return rupiahFormatter.format(amount);
-}
-
-function formatSalary(job: JobListingItem): string {
-    const period = getSalaryPeriodLabel(job.salary_period);
-    const suffix = period ? ` / ${period}` : "";
-
-    if (job.salary_min !== null && job.salary_max !== null) {
-        if (job.salary_min === job.salary_max) {
-            return `${formatRupiah(job.salary_min)}${suffix}`;
+  return (
+    <article
+      className="job-tile"
+      role="button"
+      tabIndex={0}
+      aria-label={`Lihat detail ${job.title}`}
+      onClick={() => onOpen(job)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onOpen(job);
         }
-        return `${formatRupiah(job.salary_min)} - ${formatRupiah(job.salary_max)}${suffix}`;
-    }
-    if (job.salary_min !== null) {
-        return `Mulai ${formatRupiah(job.salary_min)}${suffix}`;
-    }
-    if (job.salary_max !== null) {
-        return `Hingga ${formatRupiah(job.salary_max)}${suffix}`;
-    }
-    return "Gaji dirahasiakan";
-}
+      }}
+    >
+      <svg
+        className="tile-antennae"
+        viewBox="0 0 30 12"
+        fill="none"
+        aria-hidden="true"
+      >
+        <g className="ant-l">
+          <path
+            d="M11 11.5 C10 6, 7 3, 2.5 3"
+            stroke="#C81E1E"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+          <circle cx="2.5" cy="3" r="1.6" fill="#C81E1E" />
+        </g>
+        <g className="ant-r">
+          <path
+            d="M19 11.5 C20 6, 23 3, 27.5 3"
+            stroke="#C81E1E"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          />
+          <circle cx="27.5" cy="3" r="1.6" fill="#C81E1E" />
+        </g>
+      </svg>
 
-function formatRelativeDate(isoDate: string): string {
-    const timestamp = new Date(isoDate).getTime();
-    if (Number.isNaN(timestamp)) return "";
-    const diffMs = Date.now() - timestamp;
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-    if (diffHours < 1) return "Baru saja";
-    if (diffHours < 24) return `${diffHours} jam lalu`;
-    const diffDays = Math.floor(diffHours / 24);
-    if (diffDays === 1) return "Kemarin";
-    if (diffDays < 7) return `${diffDays} hari lalu`;
-    return shortDateFormatter.format(new Date(timestamp));
-}
+      <div className="tile-top">
+        <div className="tile-source">
+          <span className="tile-shop">
+            {job.category?.name ?? "Lowongan"}
+            {job.is_urgent && <span className="tile-badge-urgent">Urgent</span>}
+          </span>
+          <span className="tile-meta">{meta}</span>
+        </div>
 
-function formatStartDate(dateStr: string): string {
-    const parsed = new Date(`${dateStr}T00:00:00`);
-    if (Number.isNaN(parsed.getTime())) return dateStr;
-    return shortDateFormatter.format(parsed);
-}
+        <button
+          type="button"
+          className={`btn-bookmark${saved ? " saved" : ""}`}
+          aria-pressed={saved}
+          aria-label={saved ? "Hapus dari tersimpan" : "Simpan loker"}
+          title={saved ? "Hapus dari tersimpan" : "Simpan loker"}
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggleSave(job.id);
+          }}
+        >
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 20 20"
+            fill={saved ? "#C81E1E" : "none"}
+            aria-hidden="true"
+          >
+            <path
+              d="M5 3.5C5 2.67 5.67 2 6.5 2H13.5C14.33 2 15 2.67 15 3.5V17.5L10 14.3L5 17.5V3.5Z"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+      </div>
 
-export default function JobCard({ job }: { job: JobListingItem }) {
-    return (
-        <article className="flex flex-col justify-between gap-3 rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-blue-300 hover:shadow">
-            <div className="space-y-2.5">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                    <h2 className="text-lg font-semibold text-gray-900">
-                        {job.title}
-                    </h2>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        {job.is_urgent && (
-                            <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700">
-                                Urgent
-                            </span>
-                        )}
-                        {job.distance_km !== null && (
-                            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                                {job.distance_km} km
-                            </span>
-                        )}
-                    </div>
-                </div>
+      <div className="tile-center">
+        <h2 className="tile-title">{job.title}</h2>
+        <p className="tile-summary">{job.description}</p>
+      </div>
 
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                    {job.category && (
-                        <span className="rounded-md bg-blue-50 px-2 py-1 font-medium text-blue-700">
-                            {job.category.name}
-                        </span>
-                    )}
-                    <span className="rounded-md bg-gray-100 px-2 py-1 font-medium text-gray-700">
-                        {getJobTypeLabel(job.job_type)}
-                    </span>
-                    <span className="text-gray-500">
-                        {job.city}, {job.province}
-                    </span>
-                </div>
-
-                <p className="text-sm font-semibold text-gray-900">
-                    {formatSalary(job)}
-                </p>
-
-                <p className="line-clamp-2 text-sm text-gray-600">
-                    {job.description}
-                </p>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs text-gray-500">
-                <div className="flex flex-wrap items-center gap-3">
-                    <span>Butuh {job.workers_needed} orang</span>
-                    {job.start_date && (
-                        <span>Mulai {formatStartDate(job.start_date)}</span>
-                    )}
-                </div>
-                <span suppressHydrationWarning>
-                    {formatRelativeDate(job.created_at)}
-                </span>
-            </div>
-        </article>
-    );
+      <div className="tile-bottom">
+        <div className="tile-wage">
+          {wage.main} {wage.unit && <span>{wage.unit}</span>}
+        </div>
+        <div className="tile-side">
+          <span className="tile-workers">Butuh {job.workers_needed} orang</span>
+          <span className="tile-cue">Lihat detail ↗</span>
+        </div>
+      </div>
+    </article>
+  );
 }

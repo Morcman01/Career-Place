@@ -41,13 +41,9 @@ export default function GoogleAuthButton({
             type="button"
             onClick={handleGoogleAuth}
             disabled={disabled || loading}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white py-2 font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+            className="btn-google"
         >
-            <svg
-                className="h-5 w-5"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-            >
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
                 <path
                     fill="#4285F4"
                     d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
