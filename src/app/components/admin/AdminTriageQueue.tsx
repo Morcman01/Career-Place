@@ -84,7 +84,7 @@ function getTargetHref(targetType: ReportTargetType, targetId: string): string |
 }
 
 const selectClass =
-    "rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700";
+    "rounded-lg border border-[#D6CFC9] bg-white px-3 py-1.5 text-xs font-medium text-[#52525B]";
 
 export default function AdminTriageQueue({
     reports,
@@ -197,10 +197,10 @@ export default function AdminTriageQueue({
     return (
         <div className="space-y-6">
             <div>
-                <h1 className="text-2xl font-bold text-gray-900">
+                <h1 className="text-2xl font-bold text-[#18181B]">
                     Triage Queue
                 </h1>
-                <p className="mt-0.5 text-sm text-gray-600">
+                <p className="mt-0.5 text-sm text-[#52525B]">
                     Tinjau laporan pengguna, alert risiko otomatis, dan pengajuan banding ban. Setiap tindakan otomatis tercatat di Audit Logs.
                 </p>
             </div>
@@ -212,7 +212,7 @@ export default function AdminTriageQueue({
             )}
 
             {/* Filter Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7E2DE] bg-white p-4 shadow-sm">
                 <div className="flex flex-wrap items-center gap-2">
                     <select
                         aria-label="Filter sumber"
@@ -296,17 +296,17 @@ export default function AdminTriageQueue({
                     </select>
                 </div>
 
-                <span className="text-xs text-gray-500">
+                <span className="text-xs text-[#71717A]">
                     {totalVisible} item ditampilkan
                 </span>
             </div>
 
             {totalVisible === 0 && (
-                <div className="rounded-xl border border-gray-200 bg-white p-10 text-center">
-                    <p className="font-medium text-gray-900">
+                <div className="rounded-xl border border-[#E7E2DE] bg-white p-10 text-center">
+                    <p className="font-medium text-[#18181B]">
                         Antrean moderasi kosong
                     </p>
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-[#71717A]">
                         Tidak ada laporan, alert risiko, atau banding yang cocok dengan filter saat ini.
                     </p>
                 </div>
@@ -315,7 +315,7 @@ export default function AdminTriageQueue({
             {/* Ban Appeals Section */}
             {filteredAppeals.length > 0 && (
                 <section className="space-y-3">
-                    <h2 className="text-sm font-semibold uppercase tracking-wide text-purple-700">
+                    <h2 className="text-sm font-semibold uppercase tracking-wide text-[#C81E1E]">
                         Pengajuan Banding Ban ({filteredAppeals.length})
                     </h2>
                     {filteredAppeals.map((appeal) => (
@@ -326,17 +326,17 @@ export default function AdminTriageQueue({
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div className="space-y-1">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <span className="rounded-full bg-purple-100 px-2.5 py-0.5 text-xs font-semibold text-purple-700">
+                                        <span className="rounded-full bg-[#FDF2F2] px-2.5 py-0.5 text-xs font-semibold text-[#C81E1E]">
                                             Ban Appeal • {appeal.status}
                                         </span>
                                         <Link
                                             href={`/users/${appeal.userId}`}
-                                            className="text-sm font-semibold text-gray-900 hover:text-blue-600"
+                                            className="text-sm font-semibold text-[#18181B] hover:text-[#C81E1E]"
                                         >
                                             {appeal.userLabel}
                                         </Link>
                                     </div>
-                                    <p className="text-xs text-gray-500">
+                                    <p className="text-xs text-[#71717A]">
                                         Diajukan {formatShortDate(appeal.createdAt)}
                                         {appeal.banReason
                                             ? ` • Alasan ban: ${appeal.banReason}`
@@ -374,7 +374,7 @@ export default function AdminTriageQueue({
                                                     decision: "rejected",
                                                 });
                                             }}
-                                            className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+                                            className="rounded-lg border border-[rgba(200,30,30,0.28)] bg-white px-3 py-1.5 text-xs font-medium text-[#C81E1E] hover:bg-[#FDF2F2]"
                                         >
                                             Tolak Banding
                                         </button>
@@ -382,11 +382,11 @@ export default function AdminTriageQueue({
                                 )}
                             </div>
 
-                            <p className="mt-3 whitespace-pre-line rounded-lg bg-gray-50 p-3 text-sm text-gray-800">
+                            <p className="mt-3 whitespace-pre-line rounded-lg bg-[#FAF9F7] p-3 text-sm text-[#18181B]">
                                 {appeal.message}
                             </p>
                             {appeal.moderatorNote && (
-                                <p className="mt-2 text-xs text-gray-600">
+                                <p className="mt-2 text-xs text-[#52525B]">
                                     <strong>Catatan Moderator:</strong>{" "}
                                     {appeal.moderatorNote}
                                 </p>
@@ -399,7 +399,7 @@ export default function AdminTriageQueue({
             {/* User Reports Section */}
             {filteredReports.length > 0 && (
                 <section className="space-y-3">
-                    <h2 className="text-sm font-semibold uppercase tracking-wide text-blue-700">
+                    <h2 className="text-sm font-semibold uppercase tracking-wide text-[#C81E1E]">
                         Laporan Pengguna ({filteredReports.length})
                     </h2>
                     {filteredReports.map((rep) => {
@@ -410,12 +410,12 @@ export default function AdminTriageQueue({
                         return (
                             <article
                                 key={rep.id}
-                                className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+                                className="rounded-xl border border-[#E7E2DE] bg-white p-5 shadow-sm"
                             >
                                 <div className="flex flex-wrap items-start justify-between gap-3">
                                     <div className="space-y-1">
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
+                                            <span className="rounded-full bg-[#FDF2F2] px-2.5 py-0.5 text-xs font-semibold text-[#C81E1E]">
                                                 Report • {rep.targetType}
                                             </span>
                                             <span
@@ -424,25 +424,25 @@ export default function AdminTriageQueue({
                                                         ? "bg-amber-100 text-amber-800"
                                                         : rep.status === "resolved"
                                                           ? "bg-emerald-100 text-emerald-700"
-                                                          : "bg-gray-100 text-gray-600"
+                                                          : "bg-[#F4F2EE] text-[#52525B]"
                                                 }`}
                                             >
                                                 {rep.status}
                                             </span>
-                                            <span className="text-xs font-semibold text-red-700">
+                                            <span className="text-xs font-semibold text-[#C81E1E]">
                                                 {getReportReasonLabel(rep.reason)}
                                             </span>
                                         </div>
 
-                                        <p className="text-sm font-semibold text-gray-900">
+                                        <p className="text-sm font-semibold text-[#18181B]">
                                             Target: {rep.targetLabel}
                                         </p>
 
-                                        <p className="text-xs text-gray-500">
+                                        <p className="text-xs text-[#71717A]">
                                             Pelapor:{" "}
                                             <Link
                                                 href={`/users/${rep.reporterId}`}
-                                                className="font-medium text-gray-700 hover:underline"
+                                                className="font-medium text-[#52525B] hover:underline"
                                             >
                                                 {rep.reporterLabel}
                                             </Link>
@@ -452,7 +452,7 @@ export default function AdminTriageQueue({
                                                     • Terlapor:{" "}
                                                     <Link
                                                         href={`/users/${rep.reportedUserId}`}
-                                                        className="font-medium text-gray-700 hover:underline"
+                                                        className="font-medium text-[#52525B] hover:underline"
                                                     >
                                                         {rep.reportedUserLabel}
                                                     </Link>
@@ -465,7 +465,7 @@ export default function AdminTriageQueue({
                                     {targetHref && (
                                         <Link
                                             href={targetHref}
-                                            className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                                            className="rounded-lg border border-[#D6CFC9] bg-white px-3 py-1.5 text-xs font-medium text-[#52525B] hover:bg-[#FAF9F7]"
                                         >
                                             Buka Target ↗
                                         </Link>
@@ -473,13 +473,13 @@ export default function AdminTriageQueue({
                                 </div>
 
                                 {rep.details && (
-                                    <p className="mt-3 whitespace-pre-line rounded-lg bg-gray-50 p-3 text-xs text-gray-700">
+                                    <p className="mt-3 whitespace-pre-line rounded-lg bg-[#FAF9F7] p-3 text-xs text-[#52525B]">
                                         &ldquo;{rep.details}&rdquo;
                                     </p>
                                 )}
 
                                 {rep.status === "pending" && (
-                                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
+                                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#E7E2DE] pt-3">
                                         <button
                                             type="button"
                                             onClick={() => {
@@ -494,7 +494,7 @@ export default function AdminTriageQueue({
                                                     reportId: rep.id,
                                                 });
                                             }}
-                                            className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                                            className="rounded-lg border border-[#D6CFC9] bg-white px-3 py-1.5 text-xs font-medium text-[#52525B] hover:bg-[#FAF9F7]"
                                         >
                                             Approve / Dismiss Report
                                         </button>
@@ -532,7 +532,7 @@ export default function AdminTriageQueue({
                                                         reportId: rep.id,
                                                     });
                                                 }}
-                                                className="rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
+                                                className="rounded-lg border border-red-300 bg-[#FDF2F2] px-3 py-1.5 text-xs font-medium text-[#C81E1E] hover:bg-red-100"
                                             >
                                                 Remove Listing
                                             </button>
@@ -553,7 +553,7 @@ export default function AdminTriageQueue({
                                                         reportId: rep.id,
                                                     });
                                                 }}
-                                                className="rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
+                                                className="rounded-lg border border-red-300 bg-[#FDF2F2] px-3 py-1.5 text-xs font-medium text-[#C81E1E] hover:bg-red-100"
                                             >
                                                 Remove Review
                                             </button>
@@ -576,7 +576,7 @@ export default function AdminTriageQueue({
                                                         reportId: rep.id,
                                                     });
                                                 }}
-                                                className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+                                                className="rounded-lg bg-[#C81E1E] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#A31616]"
                                             >
                                                 Ban User
                                             </button>
@@ -592,7 +592,7 @@ export default function AdminTriageQueue({
             {/* Risk Events Section */}
             {filteredRiskEvents.length > 0 && (
                 <section className="space-y-3">
-                    <h2 className="text-sm font-semibold uppercase tracking-wide text-red-700">
+                    <h2 className="text-sm font-semibold uppercase tracking-wide text-[#C81E1E]">
                         Alert Risiko Otomatis ({filteredRiskEvents.length})
                     </h2>
                     {filteredRiskEvents.map((ev) => {
@@ -603,7 +603,7 @@ export default function AdminTriageQueue({
                         return (
                             <article
                                 key={ev.id}
-                                className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+                                className="rounded-xl border border-[#E7E2DE] bg-white p-5 shadow-sm"
                             >
                                 <div className="flex flex-wrap items-start justify-between gap-3">
                                     <div className="space-y-1">
@@ -611,19 +611,19 @@ export default function AdminTriageQueue({
                                             <span
                                                 className={`rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase ${
                                                     ev.severity === "high"
-                                                        ? "bg-red-100 text-red-700"
+                                                        ? "bg-red-100 text-[#C81E1E]"
                                                         : ev.severity ===
                                                             "medium"
                                                           ? "bg-amber-100 text-amber-800"
-                                                          : "bg-gray-100 text-gray-700"
+                                                          : "bg-[#F4F2EE] text-[#52525B]"
                                                 }`}
                                             >
                                                 {ev.severity}
                                             </span>
-                                            <span className="text-sm font-semibold text-gray-900">
+                                            <span className="text-sm font-semibold text-[#18181B]">
                                                 {getRiskEventLabel(ev.eventType)}
                                             </span>
-                                            <span className="rounded bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600">
+                                            <span className="rounded bg-[#F4F2EE] px-2 py-0.5 text-[11px] text-[#52525B]">
                                                 {ev.targetType}
                                             </span>
                                             {ev.isResolved && (
@@ -632,7 +632,7 @@ export default function AdminTriageQueue({
                                                 </span>
                                             )}
                                         </div>
-                                        <p className="text-xs text-gray-700">
+                                        <p className="text-xs text-[#52525B]">
                                             Target: <strong>{ev.targetLabel}</strong>{" "}
                                             • {formatShortDate(ev.createdAt)}
                                         </p>
@@ -641,7 +641,7 @@ export default function AdminTriageQueue({
                                     {targetHref && (
                                         <Link
                                             href={targetHref}
-                                            className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                                            className="rounded-lg border border-[#D6CFC9] bg-white px-3 py-1.5 text-xs font-medium text-[#52525B] hover:bg-[#FAF9F7]"
                                         >
                                             Buka Target ↗
                                         </Link>
@@ -649,13 +649,13 @@ export default function AdminTriageQueue({
                                 </div>
 
                                 {Object.keys(ev.metadata).length > 0 && (
-                                    <pre className="mt-3 overflow-x-auto rounded-lg bg-gray-50 p-3 text-[11px] text-gray-700">
+                                    <pre className="mt-3 overflow-x-auto rounded-lg bg-[#FAF9F7] p-3 text-[11px] text-[#52525B]">
                                         {JSON.stringify(ev.metadata, null, 2)}
                                     </pre>
                                 )}
 
                                 {!ev.isResolved && (
-                                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
+                                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#E7E2DE] pt-3">
                                         <button
                                             type="button"
                                             onClick={() => {
@@ -708,7 +708,7 @@ export default function AdminTriageQueue({
                                                         riskEventId: ev.id,
                                                     });
                                                 }}
-                                                className="rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
+                                                className="rounded-lg border border-red-300 bg-[#FDF2F2] px-3 py-1.5 text-xs font-medium text-[#C81E1E] hover:bg-red-100"
                                             >
                                                 Remove Listing
                                             </button>
@@ -727,7 +727,7 @@ export default function AdminTriageQueue({
                                                     riskEventId: ev.id,
                                                 });
                                             }}
-                                            className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+                                            className="rounded-lg bg-[#C81E1E] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#A31616]"
                                         >
                                             Ban User
                                         </button>
@@ -748,19 +748,19 @@ export default function AdminTriageQueue({
                 >
                     <form
                         onSubmit={handleConfirmModal}
-                        className="w-full max-w-md space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-xl"
+                        className="w-full max-w-md space-y-4 rounded-xl border border-[#E7E2DE] bg-white p-6 shadow-xl"
                     >
                         <div>
-                            <h3 className="text-base font-semibold text-gray-900">
+                            <h3 className="text-base font-semibold text-[#18181B]">
                                 {modalAction.kind === "moderation"
                                     ? `Konfirmasi: ${getModerationActionLabel(modalAction.action)}`
                                     : modalAction.decision === "approved"
                                       ? "Konfirmasi: Setujui Banding & Unban"
                                       : "Konfirmasi: Tolak Banding"}
                             </h3>
-                            <p className="mt-1 text-xs text-gray-500">
+                            <p className="mt-1 text-xs text-[#71717A]">
                                 Target:{" "}
-                                <strong className="text-gray-800">
+                                <strong className="text-[#18181B]">
                                     {modalAction.kind === "moderation"
                                         ? modalAction.targetLabel
                                         : modalAction.userLabel}
@@ -771,7 +771,7 @@ export default function AdminTriageQueue({
                         <div className="space-y-1">
                             <label
                                 htmlFor="mod-reason"
-                                className="text-xs font-medium text-gray-700"
+                                className="text-xs font-medium text-[#52525B]"
                             >
                                 Alasan / Catatan Moderator (wajib dicatat di Audit Log)
                             </label>
@@ -783,27 +783,27 @@ export default function AdminTriageQueue({
                                 onChange={(e) => setReasonInput(e.target.value)}
                                 placeholder="Tuliskan alasan singkat tindakan moderasi..."
                                 autoFocus
-                                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
+                                className="w-full rounded-lg border border-[#D6CFC9] px-3 py-2 text-sm text-[#18181B] focus:border-[#C81E1E] focus:outline-none"
                             />
                         </div>
 
                         {actionError && (
-                            <p className="text-xs text-red-600">{actionError}</p>
+                            <p className="text-xs text-[#C81E1E]">{actionError}</p>
                         )}
 
-                        <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-3">
+                        <div className="flex items-center justify-end gap-2 border-t border-[#E7E2DE] pt-3">
                             <button
                                 type="button"
                                 disabled={submitting}
                                 onClick={() => setModalAction(null)}
-                                className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                                className="rounded-lg border border-[#D6CFC9] bg-white px-4 py-2 text-sm font-medium text-[#52525B] hover:bg-[#FAF9F7]"
                             >
                                 Batal
                             </button>
                             <button
                                 type="submit"
                                 disabled={submitting}
-                                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                                className="rounded-lg bg-[#C81E1E] px-4 py-2 text-sm font-medium text-white hover:bg-[#A31616] disabled:opacity-60"
                             >
                                 {submitting ? "Memproses..." : "Konfirmasi"}
                             </button>

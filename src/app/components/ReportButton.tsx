@@ -43,8 +43,8 @@ export default function ReportButton({
                 aria-label={label ?? defaultLabel}
                 className={
                     compact
-                        ? "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-gray-400 transition hover:bg-red-50 hover:text-red-600"
-                        : "inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-50"
+                        ? "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#71717A] transition hover:bg-[#FDF2F2] hover:text-[#C81E1E]"
+                        : "inline-flex items-center gap-1.5 rounded-lg border border-[rgba(200,30,30,0.28)] bg-white px-3 py-1.5 text-xs font-medium text-[#C81E1E] transition hover:bg-[#FDF2F2]"
                 }
             >
                 <svg

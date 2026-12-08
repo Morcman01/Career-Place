@@ -6,6 +6,7 @@ import {
     resolveAvatarUrl,
     resolveUsername,
 } from "@/app/lib/supabase/profile";
+import BrandLogo from "@/app/components/BrandLogo";
 import UserProfileMenu from "@/app/components/UserProfileMenu";
 
 export default async function AdminLayout({
@@ -35,33 +36,19 @@ export default async function AdminLayout({
     ];
 
     return (
-        <div className="min-h-screen bg-gray-50">
-            <header className="border-b border-gray-200 bg-white">
-                <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4">
+        <div className="page-shell">
+            <header className="site-header">
+                <div className="container nav-wrap">
                     <div className="flex items-center gap-3">
-                        <Link
-                            href="/admin"
-                            className="text-xl font-bold text-gray-900 hover:text-blue-600"
-                        >
-                            CareerPlace Admin
-                        </Link>
-                        <span
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase ${
-                                guard.role === "admin"
-                                    ? "bg-purple-100 text-purple-700"
-                                    : "bg-blue-100 text-blue-700"
-                            }`}
-                        >
+                        <BrandLogo />
+                        <span className="rounded-full border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] px-2.5 py-0.5 text-xs font-bold uppercase text-[#C81E1E]">
                             {guard.role}
                         </span>
                     </div>
 
-                    <div className="flex items-center gap-3">
-                        <Link
-                            href="/"
-                            className="rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                        >
-                            Kembali ke App
+                    <div className="header-actions">
+                        <Link href="/" className="back-link">
+                            ← Kembali ke App
                         </Link>
                         <UserProfileMenu
                             username={username}
@@ -72,21 +59,21 @@ export default async function AdminLayout({
                 </div>
             </header>
 
-            <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 lg:flex-row lg:items-start">
-                <aside className="w-full shrink-0 lg:sticky lg:top-6 lg:w-60">
+            <div className="container flex flex-col gap-6 py-7 lg:flex-row lg:items-start">
+                <aside className="w-full shrink-0 lg:sticky lg:top-24 lg:w-60">
                     <nav
                         aria-label="Navigasi panel admin"
-                        className="rounded-xl border border-gray-200 bg-white p-2 shadow-sm"
+                        className="rounded-2xl border border-[#E7E2DE] bg-white p-2.5 shadow-[0_2px_10px_rgba(24,24,27,0.03)]"
                     >
-                        <p className="px-3 pb-2 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
-                            Moderasi & Keamanan
+                        <p className="px-3 pb-2 pt-1.5 text-[11px] font-bold uppercase tracking-wider text-[#71717A]">
+                            Moderasi &amp; Keamanan
                         </p>
                         <ul className="space-y-1">
                             {navItems.map((item) => (
                                 <li key={item.href}>
                                     <Link
                                         href={item.href}
-                                        className="block rounded-lg px-3 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-blue-50 hover:text-blue-700"
+                                        className="block rounded-xl px-3 py-2.5 text-sm font-semibold text-[#52525B] transition hover:bg-[#FDF2F2] hover:text-[#C81E1E]"
                                     >
                                         {item.label}
                                     </Link>

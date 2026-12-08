@@ -123,26 +123,26 @@ export default function ReviewModal({
             aria-labelledby="review-modal-title"
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
         >
-            <div className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-6 shadow-xl">
+            <div className="w-full max-w-md rounded-xl border border-[#E7E2DE] bg-white p-6 shadow-xl">
                 <div className="flex items-start justify-between gap-3">
                     <div>
                         <h3
                             id="review-modal-title"
-                            className="text-base font-semibold text-gray-900"
+                            className="text-base font-semibold text-[#18181B]"
                         >
                             Beri Rating & Ulasan
                         </h3>
-                        <p className="mt-1 text-xs text-gray-500">
+                        <p className="mt-1 text-xs text-[#71717A]">
                             Menilai{" "}
-                            <span className="font-medium text-gray-800">
+                            <span className="font-medium text-[#18181B]">
                                 {target.targetName}
                             </span>{" "}
                             sebagai{" "}
-                            <span className="font-medium text-blue-700">
+                            <span className="font-medium text-[#C81E1E]">
                                 {roleLabel}
                             </span>
                         </p>
-                        <p className="mt-0.5 text-xs text-gray-400">
+                        <p className="mt-0.5 text-xs text-[#71717A]">
                             Pekerjaan: {target.jobTitle}
                         </p>
                     </div>
@@ -150,7 +150,7 @@ export default function ReviewModal({
                         type="button"
                         onClick={onClose}
                         disabled={submitting}
-                        className="text-xs text-gray-500 hover:text-gray-700"
+                        className="text-xs text-[#71717A] hover:text-[#52525B]"
                     >
                         Tutup
                     </button>
@@ -158,7 +158,7 @@ export default function ReviewModal({
 
                 <form onSubmit={handleSubmit} className="mt-5 space-y-4">
                     <div>
-                        <label className="block text-xs font-medium text-gray-700">
+                        <label className="block text-xs font-medium text-[#52525B]">
                             Jumlah Bintang
                         </label>
                         <div className="mt-2 flex items-center gap-1.5">
@@ -185,7 +185,7 @@ export default function ReviewModal({
                                     </svg>
                                 </button>
                             ))}
-                            <span className="ml-2 text-sm font-semibold text-gray-800">
+                            <span className="ml-2 text-sm font-semibold text-[#18181B]">
                                 {rating} / 5
                             </span>
                         </div>
@@ -194,7 +194,7 @@ export default function ReviewModal({
                     <div className="space-y-1">
                         <label
                             htmlFor="review-comment"
-                            className="block text-xs font-medium text-gray-700"
+                            className="block text-xs font-medium text-[#52525B]"
                         >
                             Ulasan (opsional)
                         </label>
@@ -205,25 +205,25 @@ export default function ReviewModal({
                             value={comment}
                             onChange={(e) => setComment(e.target.value)}
                             placeholder="Ceritakan pengalaman kerja samamu..."
-                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
+                            className="w-full rounded-lg border border-[#D6CFC9] px-3 py-2 text-sm text-[#18181B] focus:border-[#C81E1E] focus:outline-none"
                         />
                     </div>
 
-                    {error && <p className="text-xs text-red-600">{error}</p>}
+                    {error && <p className="text-xs text-[#C81E1E]">{error}</p>}
 
-                    <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-3">
+                    <div className="flex items-center justify-end gap-2 border-t border-[#E7E2DE] pt-3">
                         <button
                             type="button"
                             onClick={onClose}
                             disabled={submitting}
-                            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                            className="rounded-lg border border-[#D6CFC9] bg-white px-4 py-2 text-sm font-medium text-[#52525B] hover:bg-[#FAF9F7] disabled:opacity-60"
                         >
                             Batal
                         </button>
                         <button
                             type="submit"
                             disabled={submitting}
-                            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                            className="rounded-lg bg-[#C81E1E] px-4 py-2 text-sm font-medium text-white hover:bg-[#A31616] disabled:opacity-60"
                         >
                             {submitting ? "Mengirim..." : "Kirim Rating"}
                         </button>

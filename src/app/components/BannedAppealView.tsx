@@ -25,7 +25,7 @@ function getAppealBadge(status: BanAppealItem["status"]) {
     if (status === "rejected") {
         return {
             label: "Ditolak",
-            className: "bg-red-100 text-red-700",
+            className: "bg-red-100 text-[#C81E1E]",
         };
     }
     return {
@@ -96,14 +96,14 @@ export default function BannedAppealView({
     }
 
     return (
-        <div className="min-h-screen bg-gray-50">
-            <header className="border-b border-gray-200 bg-white">
+        <div className="min-h-screen bg-[#FAF9F7]">
+            <header className="border-b border-[#E7E2DE] bg-white">
                 <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-4">
                     <div>
-                        <p className="text-xl font-bold text-gray-900">
+                        <p className="text-xl font-bold text-[#18181B]">
                             CareerPlace
                         </p>
-                        <p className="text-xs text-gray-500">
+                        <p className="text-xs text-[#71717A]">
                             Masuk sebagai {username}
                         </p>
                     </div>
@@ -111,7 +111,7 @@ export default function BannedAppealView({
                         type="button"
                         onClick={handleLogout}
                         disabled={loggingOut}
-                        className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                        className="rounded-lg border border-[#D6CFC9] bg-white px-4 py-2 text-sm font-medium text-[#52525B] hover:bg-[#FAF9F7] disabled:opacity-60"
                     >
                         {loggingOut ? "Keluar..." : "Keluar"}
                     </button>
@@ -120,9 +120,9 @@ export default function BannedAppealView({
 
             <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
                 {/* Ban Warning Card */}
-                <section className="rounded-xl border border-red-200 bg-red-50 p-6 shadow-sm">
+                <section className="rounded-xl border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] p-6 shadow-sm">
                     <div className="flex items-start gap-3">
-                        <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-700">
+                        <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-100 text-[#C81E1E]">
                             <svg
                                 className="h-5 w-5"
                                 fill="none"
@@ -146,19 +146,19 @@ export default function BannedAppealView({
                                 Akses akunmu ke fitur CareerPlace telah dibatasi. Kamu saat ini tidak dapat melihat lowongan kerja, membuat lowongan, maupun mengirim lamaran.
                             </p>
                             {banReason && (
-                                <div className="rounded-lg border border-red-200 bg-white/80 p-3 text-xs text-red-900">
+                                <div className="rounded-lg border border-[rgba(200,30,30,0.28)] bg-white/80 p-3 text-xs text-red-900">
                                     <span className="font-semibold">
                                         Alasan pemblokiran:
                                     </span>{" "}
                                     {banReason}
                                     {bannedAt && (
-                                        <span className="mt-1 block text-red-600">
+                                        <span className="mt-1 block text-[#C81E1E]">
                                             Tanggal: {formatShortDate(bannedAt)}
                                         </span>
                                     )}
                                 </div>
                             )}
-                            <p className="text-xs text-red-700">
+                            <p className="text-xs text-[#C81E1E]">
                                 Jika kamu merasa ini adalah kekeliruan, silakan hubungi Customer Service dengan mengajukan banding melalui formulir di bawah ini.
                             </p>
                         </div>
@@ -166,11 +166,11 @@ export default function BannedAppealView({
                 </section>
 
                 {/* Customer Service / Ban Appeal Form */}
-                <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-                    <h2 className="text-base font-semibold text-gray-900">
+                <section className="rounded-xl border border-[#E7E2DE] bg-white p-6 shadow-sm">
+                    <h2 className="text-base font-semibold text-[#18181B]">
                         Hubungi Customer Service & Ajukan Banding
                     </h2>
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-[#71717A]">
                         Jelaskan situasimu dengan jelas. Moderator akan meninjau pengajuan bandingmu dan dapat mengaktifkan kembali akunmu jika banding disetujui.
                     </p>
 
@@ -184,11 +184,11 @@ export default function BannedAppealView({
                                 <div className="flex items-center justify-between">
                                     <label
                                         htmlFor="appeal-message"
-                                        className="text-xs font-medium text-gray-700"
+                                        className="text-xs font-medium text-[#52525B]"
                                     >
                                         Penjelasan banding
                                     </label>
-                                    <span className="text-[11px] text-gray-400">
+                                    <span className="text-[11px] text-[#71717A]">
                                         {message.length}/2000
                                     </span>
                                 </div>
@@ -199,12 +199,12 @@ export default function BannedAppealView({
                                     value={message}
                                     onChange={(e) => setMessage(e.target.value)}
                                     placeholder="Jelaskan mengapa kamu merasa pemblokiran akun ini perlu ditinjau kembali..."
-                                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
+                                    className="w-full rounded-lg border border-[#D6CFC9] px-3 py-2 text-sm text-[#18181B] focus:border-[#C81E1E] focus:outline-none"
                                 />
                             </div>
 
                             {error && (
-                                <p className="text-xs text-red-600">{error}</p>
+                                <p className="text-xs text-[#C81E1E]">{error}</p>
                             )}
                             {success && (
                                 <p className="text-xs text-green-600">
@@ -215,7 +215,7 @@ export default function BannedAppealView({
                             <button
                                 type="submit"
                                 disabled={submitting}
-                                className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                                className="rounded-lg bg-[#C81E1E] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#A31616] disabled:opacity-60"
                             >
                                 {submitting
                                     ? "Mengirim Banding..."
@@ -227,8 +227,8 @@ export default function BannedAppealView({
 
                 {/* Appeal History */}
                 {appeals.length > 0 && (
-                    <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-                        <h2 className="mb-4 text-base font-semibold text-gray-900">
+                    <section className="rounded-xl border border-[#E7E2DE] bg-white p-6 shadow-sm">
+                        <h2 className="mb-4 text-base font-semibold text-[#18181B]">
                             Riwayat Pengajuan Banding
                         </h2>
                         <div className="space-y-3">
@@ -237,7 +237,7 @@ export default function BannedAppealView({
                                 return (
                                     <article
                                         key={appeal.id}
-                                        className="rounded-lg border border-gray-200 p-4"
+                                        className="rounded-lg border border-[#E7E2DE] p-4"
                                     >
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                             <span
@@ -245,19 +245,19 @@ export default function BannedAppealView({
                                             >
                                                 {badge.label}
                                             </span>
-                                            <span className="text-xs text-gray-400">
+                                            <span className="text-xs text-[#71717A]">
                                                 Diajukan{" "}
                                                 {formatShortDate(
                                                     appeal.createdAt
                                                 )}
                                             </span>
                                         </div>
-                                        <p className="mt-2 whitespace-pre-line text-sm text-gray-700">
+                                        <p className="mt-2 whitespace-pre-line text-sm text-[#52525B]">
                                             {appeal.message}
                                         </p>
                                         {appeal.moderatorNote && (
-                                            <div className="mt-3 rounded-lg bg-gray-50 p-3 text-xs text-gray-700">
-                                                <span className="font-semibold text-gray-900">
+                                            <div className="mt-3 rounded-lg bg-[#FAF9F7] p-3 text-xs text-[#52525B]">
+                                                <span className="font-semibold text-[#18181B]">
                                                     Catatan Moderator:
                                                 </span>{" "}
                                                 {appeal.moderatorNote}

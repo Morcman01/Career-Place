@@ -66,14 +66,18 @@ export default function UserProfileMenu({
                 aria-expanded={open}
                 aria-haspopup="menu"
                 aria-label="Menu profil pengguna"
-                className="flex items-center gap-2 rounded-full border border-gray-200 bg-white py-1 pl-1 pr-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+                className="flex items-center gap-2 rounded-full border border-[#E7E2DE] bg-white py-1 pl-1 pr-2.5 text-sm font-semibold text-[#18181B] transition hover:border-[rgba(200,30,30,0.28)] hover:bg-[#FDF2F2]"
             >
-                <UserAvatar name={displayLabel} avatarUrl={avatarUrl} size="sm" />
+                <UserAvatar
+                    name={displayLabel}
+                    avatarUrl={avatarUrl}
+                    size="sm"
+                />
                 <span className="hidden max-w-[120px] truncate sm:inline">
                     {displayLabel}
                 </span>
                 <svg
-                    className={`h-4 w-4 text-gray-500 transition-transform ${
+                    className={`h-4 w-4 text-[#71717A] transition-transform ${
                         open ? "rotate-180" : ""
                     }`}
                     fill="none"
@@ -93,20 +97,20 @@ export default function UserProfileMenu({
             {open && (
                 <div
                     role="menu"
-                    className="absolute right-0 z-30 mt-2 w-48 rounded-xl border border-gray-200 bg-white py-1.5 shadow-lg"
+                    className="absolute right-0 z-40 mt-2 w-52 rounded-xl border border-[#E7E2DE] bg-white py-1.5 shadow-[0_14px_34px_-12px_rgba(24,24,27,0.18)]"
                 >
                     <Link
                         href="/profile"
                         role="menuitem"
                         onClick={() => setOpen(false)}
-                        className="flex w-full items-center gap-2.5 px-3.5 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                        className="flex w-full items-center gap-2.5 px-3.5 py-2 text-sm font-medium text-[#18181B] transition hover:bg-[#FAF9F7] hover:text-[#C81E1E]"
                     >
                         <svg
-                            className="h-4 w-4 text-gray-500"
+                            className="h-4 w-4 text-[#71717A]"
                             fill="none"
                             viewBox="0 0 24 24"
                             stroke="currentColor"
-                            strokeWidth={2}
+                            strokeWidth={1.9}
                             aria-hidden="true"
                         >
                             <path
@@ -118,19 +122,42 @@ export default function UserProfileMenu({
                         <span>Profil Pengguna</span>
                     </Link>
 
+                    <Link
+                        href="/messages"
+                        role="menuitem"
+                        onClick={() => setOpen(false)}
+                        className="flex w-full items-center gap-2.5 px-3.5 py-2 text-sm font-medium text-[#18181B] transition hover:bg-[#FAF9F7] hover:text-[#C81E1E]"
+                    >
+                        <svg
+                            className="h-4 w-4 text-[#71717A]"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                            strokeWidth={1.9}
+                            aria-hidden="true"
+                        >
+                            <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                d="M8 10h8M8 14h5m-9 6l1.5-4.5A8 8 0 1112 20a7.9 7.9 0 01-3.5-.8L4 20z"
+                            />
+                        </svg>
+                        <span>Pesan</span>
+                    </Link>
+
                     {isStaff && (
                         <Link
                             href="/admin"
                             role="menuitem"
                             onClick={() => setOpen(false)}
-                            className="flex w-full items-center gap-2.5 px-3.5 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50"
+                            className="flex w-full items-center gap-2.5 px-3.5 py-2 text-sm font-semibold text-[#C81E1E] transition hover:bg-[#FDF2F2]"
                         >
                             <svg
-                                className="h-4 w-4 text-blue-600"
+                                className="h-4 w-4 text-[#C81E1E]"
                                 fill="none"
                                 viewBox="0 0 24 24"
                                 stroke="currentColor"
-                                strokeWidth={2}
+                                strokeWidth={1.9}
                                 aria-hidden="true"
                             >
                                 <path
@@ -143,21 +170,21 @@ export default function UserProfileMenu({
                         </Link>
                     )}
 
-                    <div className="my-1 border-t border-gray-100" />
+                    <div className="my-1 border-t border-[#E7E2DE]" />
 
                     <button
                         type="button"
                         role="menuitem"
                         onClick={handleLogout}
                         disabled={loggingOut}
-                        className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-red-600 hover:bg-red-50 disabled:opacity-60"
+                        className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium text-[#C81E1E] transition hover:bg-[#FDF2F2] disabled:opacity-60"
                     >
                         <svg
-                            className="h-4 w-4 text-red-500"
+                            className="h-4 w-4 text-[#C81E1E]"
                             fill="none"
                             viewBox="0 0 24 24"
                             stroke="currentColor"
-                            strokeWidth={2}
+                            strokeWidth={1.9}
                             aria-hidden="true"
                         >
                             <path

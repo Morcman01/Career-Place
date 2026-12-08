@@ -101,14 +101,14 @@ export default function AdminTeamManager({
     return (
         <div className="space-y-6">
             <div>
-                <h1 className="text-2xl font-bold text-gray-900">Team Roles</h1>
-                <p className="mt-0.5 text-sm text-gray-600">
+                <h1 className="text-2xl font-bold text-[#18181B]">Team Roles</h1>
+                <p className="mt-0.5 text-sm text-[#52525B]">
                     Khusus Admin. Kelola akun moderator dan admin CareerPlace. Setiap perubahan dicatat di Audit Logs.
                 </p>
             </div>
 
             {error && (
-                <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+                <div className="rounded-xl border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] px-4 py-3 text-xs text-[#C81E1E]">
                     {error}
                 </div>
             )}
@@ -119,8 +119,8 @@ export default function AdminTeamManager({
             )}
 
             {/* Promote / Assign Role by Email */}
-            <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-                <h2 className="text-base font-semibold text-gray-900">
+            <section className="rounded-xl border border-[#E7E2DE] bg-white p-5 shadow-sm">
+                <h2 className="text-base font-semibold text-[#18181B]">
                     Promosikan / Ubah Role Pengguna via Email
                 </h2>
                 <form
@@ -130,7 +130,7 @@ export default function AdminTeamManager({
                     <div className="space-y-1 sm:col-span-2">
                         <label
                             htmlFor="promote-email"
-                            className="text-xs font-medium text-gray-700"
+                            className="text-xs font-medium text-[#52525B]"
                         >
                             Email pengguna
                         </label>
@@ -141,14 +141,14 @@ export default function AdminTeamManager({
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             placeholder="moderator@contoh.com"
-                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900"
+                            className="w-full rounded-lg border border-[#D6CFC9] px-3 py-2 text-sm text-[#18181B]"
                         />
                     </div>
 
                     <div className="space-y-1">
                         <label
                             htmlFor="promote-role"
-                            className="text-xs font-medium text-gray-700"
+                            className="text-xs font-medium text-[#52525B]"
                         >
                             Role tujuan
                         </label>
@@ -158,7 +158,7 @@ export default function AdminTeamManager({
                             onChange={(e) =>
                                 setNewRole(e.target.value as UserRole)
                             }
-                            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900"
+                            className="w-full rounded-lg border border-[#D6CFC9] bg-white px-3 py-2 text-sm text-[#18181B]"
                         >
                             <option value="moderator">Moderator</option>
                             <option value="admin">Admin</option>
@@ -169,7 +169,7 @@ export default function AdminTeamManager({
                     <div className="space-y-1 sm:col-span-3">
                         <label
                             htmlFor="promote-reason"
-                            className="text-xs font-medium text-gray-700"
+                            className="text-xs font-medium text-[#52525B]"
                         >
                             Alasan perubahan (wajib untuk audit log)
                         </label>
@@ -181,7 +181,7 @@ export default function AdminTeamManager({
                             value={reason}
                             onChange={(e) => setReason(e.target.value)}
                             placeholder="Contoh: Penambahan moderator tim keamanan shift malam"
-                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900"
+                            className="w-full rounded-lg border border-[#D6CFC9] px-3 py-2 text-sm text-[#18181B]"
                         />
                     </div>
 
@@ -189,7 +189,7 @@ export default function AdminTeamManager({
                         <button
                             type="submit"
                             disabled={submitting}
-                            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                            className="rounded-lg bg-[#C81E1E] px-4 py-2 text-sm font-medium text-white hover:bg-[#A31616] disabled:opacity-60"
                         >
                             {submitting
                                 ? "Menyimpan..."
@@ -200,13 +200,13 @@ export default function AdminTeamManager({
             </section>
 
             {/* Current Admins & Moderators */}
-            <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-                <h2 className="mb-4 text-base font-semibold text-gray-900">
+            <section className="rounded-xl border border-[#E7E2DE] bg-white p-5 shadow-sm">
+                <h2 className="mb-4 text-base font-semibold text-[#18181B]">
                     Daftar Admin & Moderator ({members.length})
                 </h2>
 
                 {members.length === 0 ? (
-                    <p className="text-sm text-gray-500">
+                    <p className="text-sm text-[#71717A]">
                         Belum ada anggota tim terdaftar.
                     </p>
                 ) : (
@@ -222,7 +222,7 @@ export default function AdminTeamManager({
                             return (
                                 <div
                                     key={member.id}
-                                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 p-4"
+                                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E7E2DE] p-4"
                                 >
                                     <div className="flex items-center gap-3">
                                         <UserAvatar
@@ -232,25 +232,25 @@ export default function AdminTeamManager({
                                         />
                                         <div>
                                             <div className="flex flex-wrap items-center gap-2">
-                                                <p className="text-sm font-semibold text-gray-900">
+                                                <p className="text-sm font-semibold text-[#18181B]">
                                                     {displayName}
                                                 </p>
                                                 <span
                                                     className={`rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase ${
                                                         member.role === "admin"
-                                                            ? "bg-purple-100 text-purple-700"
-                                                            : "bg-blue-100 text-blue-700"
+                                                            ? "bg-[#FDF2F2] text-[#C81E1E]"
+                                                            : "bg-[#FDF2F2] text-[#C81E1E]"
                                                     }`}
                                                 >
                                                     {member.role}
                                                 </span>
                                                 {isSelf && (
-                                                    <span className="text-[11px] text-gray-400">
+                                                    <span className="text-[11px] text-[#71717A]">
                                                         (Kamu)
                                                     </span>
                                                 )}
                                             </div>
-                                            <p className="text-xs text-gray-500">
+                                            <p className="text-xs text-[#71717A]">
                                                 {member.email}
                                                 {member.username
                                                     ? ` • @${member.username}`
@@ -275,7 +275,7 @@ export default function AdminTeamManager({
                                                             "admin"
                                                         )
                                                     }
-                                                    className="rounded-lg border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-medium text-purple-700 hover:bg-purple-100 disabled:opacity-60"
+                                                    className="rounded-lg border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-medium text-[#C81E1E] hover:bg-[#FDF2F2] disabled:opacity-60"
                                                 >
                                                     Jadikan Admin
                                                 </button>
@@ -289,7 +289,7 @@ export default function AdminTeamManager({
                                                             "moderator"
                                                         )
                                                     }
-                                                    className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-60"
+                                                    className="rounded-lg border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] px-3 py-1.5 text-xs font-medium text-[#C81E1E] hover:bg-[#FCE8E8] disabled:opacity-60"
                                                 >
                                                     Ubah ke Moderator
                                                 </button>
@@ -303,7 +303,7 @@ export default function AdminTeamManager({
                                                         "user"
                                                     )
                                                 }
-                                                className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
+                                                className="rounded-lg border border-[rgba(200,30,30,0.28)] bg-white px-3 py-1.5 text-xs font-medium text-[#C81E1E] hover:bg-[#FDF2F2] disabled:opacity-60"
                                             >
                                                 Cabut Akses
                                             </button>

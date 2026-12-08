@@ -102,7 +102,7 @@ export default function ReportModal({
             }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
         >
-            <div className="w-full max-w-lg rounded-xl border border-gray-200 bg-white p-6 shadow-xl">
+            <div className="w-full max-w-lg rounded-xl border border-[#E7E2DE] bg-white p-6 shadow-xl">
                 {submitted ? (
                     <div className="space-y-4 text-center">
                         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
@@ -124,18 +124,18 @@ export default function ReportModal({
                         <div>
                             <h3
                                 id="report-modal-title"
-                                className="text-base font-semibold text-gray-900"
+                                className="text-base font-semibold text-[#18181B]"
                             >
                                 Laporan Berhasil Dikirim
                             </h3>
-                            <p className="mt-1 text-sm text-gray-600">
+                            <p className="mt-1 text-sm text-[#52525B]">
                                 Terima kasih telah membantu menjaga keamanan CareerPlace. Tim moderator kami akan segera meninjau laporanmu.
                             </p>
                         </div>
                         <button
                             type="button"
                             onClick={handleClose}
-                            className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                            className="rounded-lg bg-[#C81E1E] px-5 py-2 text-sm font-medium text-white hover:bg-[#A31616]"
                         >
                             Selesai
                         </button>
@@ -146,14 +146,14 @@ export default function ReportModal({
                             <div>
                                 <h3
                                     id="report-modal-title"
-                                    className="text-base font-semibold text-gray-900"
+                                    className="text-base font-semibold text-[#18181B]"
                                 >
                                     {TARGET_TYPE_TITLES[targetType]}
                                 </h3>
                                 {targetLabel && (
-                                    <p className="mt-0.5 text-xs text-gray-500">
+                                    <p className="mt-0.5 text-xs text-[#71717A]">
                                         Target:{" "}
-                                        <span className="font-medium text-gray-700">
+                                        <span className="font-medium text-[#52525B]">
                                             {targetLabel}
                                         </span>
                                     </p>
@@ -163,14 +163,14 @@ export default function ReportModal({
                                 type="button"
                                 onClick={handleClose}
                                 disabled={submitting}
-                                className="text-xs text-gray-500 hover:text-gray-700"
+                                className="text-xs text-[#71717A] hover:text-[#52525B]"
                             >
                                 Tutup
                             </button>
                         </div>
 
                         <fieldset className="space-y-2">
-                            <legend className="text-xs font-medium text-gray-700">
+                            <legend className="text-xs font-medium text-[#52525B]">
                                 Pilih alasan laporan
                             </legend>
                             {REPORT_REASON_OPTIONS.map((opt) => {
@@ -180,8 +180,8 @@ export default function ReportModal({
                                         key={opt.value}
                                         className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition ${
                                             selected
-                                                ? "border-red-300 bg-red-50/60"
-                                                : "border-gray-200 hover:bg-gray-50"
+                                                ? "border-red-300 bg-[#FDF2F2]/60"
+                                                : "border-[#E7E2DE] hover:bg-[#FAF9F7]"
                                         }`}
                                     >
                                         <input
@@ -193,10 +193,10 @@ export default function ReportModal({
                                             className="mt-0.5 h-4 w-4 accent-red-600"
                                         />
                                         <span className="text-xs">
-                                            <span className="block font-semibold text-gray-900">
+                                            <span className="block font-semibold text-[#18181B]">
                                                 {opt.label}
                                             </span>
-                                            <span className="mt-0.5 block text-gray-500">
+                                            <span className="mt-0.5 block text-[#71717A]">
                                                 {opt.description}
                                             </span>
                                         </span>
@@ -209,14 +209,14 @@ export default function ReportModal({
                             <div className="flex items-center justify-between">
                                 <label
                                     htmlFor="report-details"
-                                    className="text-xs font-medium text-gray-700"
+                                    className="text-xs font-medium text-[#52525B]"
                                 >
                                     Detail tambahan{" "}
                                     {reason === "other"
                                         ? "(wajib diisi)"
                                         : "(opsional)"}
                                 </label>
-                                <span className="text-[11px] text-gray-400">
+                                <span className="text-[11px] text-[#71717A]">
                                     {details.length}/1000
                                 </span>
                             </div>
@@ -227,35 +227,35 @@ export default function ReportModal({
                                 value={details}
                                 onChange={(e) => setDetails(e.target.value)}
                                 placeholder="Tuliskan detail kejadian, bukti percakapan, atau alasan khusus lainnya..."
-                                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-red-500 focus:outline-none"
+                                className="w-full rounded-lg border border-[#D6CFC9] px-3 py-2 text-sm text-[#18181B] focus:border-red-500 focus:outline-none"
                             />
                         </div>
 
                         {targetType === "profile" && (
-                            <p className="text-[11px] text-gray-500">
+                            <p className="text-[11px] text-[#71717A]">
                                 Catatan: Setiap pengguna hanya dapat melaporkan profil yang sama satu kali.
                             </p>
                         )}
 
                         {error && (
-                            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                            <p className="rounded-lg border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] px-3 py-2 text-xs text-[#C81E1E]">
                                 {error}
                             </p>
                         )}
 
-                        <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-3">
+                        <div className="flex items-center justify-end gap-2 border-t border-[#E7E2DE] pt-3">
                             <button
                                 type="button"
                                 onClick={handleClose}
                                 disabled={submitting}
-                                className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                                className="rounded-lg border border-[#D6CFC9] bg-white px-4 py-2 text-sm font-medium text-[#52525B] hover:bg-[#FAF9F7] disabled:opacity-60"
                             >
                                 Batal
                             </button>
                             <button
                                 type="submit"
                                 disabled={submitting}
-                                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60"
+                                className="rounded-lg bg-[#C81E1E] px-4 py-2 text-sm font-medium text-white hover:bg-[#A31616] disabled:opacity-60"
                             >
                                 {submitting ? "Mengirim..." : "Kirim Laporan"}
                             </button>

@@ -19,7 +19,7 @@ function getJobStatusBadge(status: string) {
     if (status === "closed") {
         return {
             label: "Tertutup",
-            className: "bg-gray-200 text-gray-800",
+            className: "bg-gray-200 text-[#18181B]",
         };
     }
     if (status === "open") {
@@ -30,7 +30,7 @@ function getJobStatusBadge(status: string) {
     }
     return {
         label: status,
-        className: "bg-gray-100 text-gray-700",
+        className: "bg-[#F4F2EE] text-[#52525B]",
     };
 }
 
@@ -44,7 +44,7 @@ function getAppStatusBadge(status: string) {
     if (status === "rejected") {
         return {
             label: "Ditolak",
-            className: "bg-red-100 text-red-700",
+            className: "bg-red-100 text-[#C81E1E]",
         };
     }
     return {
@@ -193,54 +193,54 @@ export default function MyJobsSection() {
         <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h2 className="text-xl font-bold text-gray-900">
+                    <h2 className="text-xl font-bold text-[#18181B]">
                         Loker-Ku
                     </h2>
-                    <p className="mt-0.5 text-sm text-gray-600">
+                    <p className="mt-0.5 text-sm text-[#52525B]">
                         Pantau lowongan yang kamu buat, status saat ini, dan kelola daftar pelamar.
                     </p>
                 </div>
                 <Link
                     href="/jobs/create"
-                    className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                    className="rounded-lg bg-[#C81E1E] px-4 py-2 text-sm font-medium text-white hover:bg-[#A31616]"
                 >
                     Buat Lowongan
                 </Link>
             </div>
 
             {actionError && (
-                <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700">
+                <div className="rounded-xl border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] p-3.5 text-xs text-[#C81E1E]">
                     {actionError}
                 </div>
             )}
 
             {loading ? (
                 <div className="space-y-4">
-                    <div className="h-56 animate-pulse rounded-xl border border-gray-200 bg-white" />
-                    <div className="h-56 animate-pulse rounded-xl border border-gray-200 bg-white" />
+                    <div className="h-56 animate-pulse rounded-xl border border-[#E7E2DE] bg-white" />
+                    <div className="h-56 animate-pulse rounded-xl border border-[#E7E2DE] bg-white" />
                 </div>
             ) : error ? (
-                <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center">
-                    <p className="text-sm text-red-700">{error}</p>
+                <div className="rounded-xl border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] p-6 text-center">
+                    <p className="text-sm text-[#C81E1E]">{error}</p>
                     <button
                         type="button"
                         onClick={() => setReloadCounter((prev) => prev + 1)}
-                        className="mt-3 rounded-lg border border-red-300 bg-white px-4 py-1.5 text-sm font-medium text-red-700 hover:bg-red-100"
+                        className="mt-3 rounded-lg border border-red-300 bg-white px-4 py-1.5 text-sm font-medium text-[#C81E1E] hover:bg-red-100"
                     >
                         Coba Lagi
                     </button>
                 </div>
             ) : jobs.length === 0 ? (
-                <div className="rounded-xl border border-gray-200 bg-white p-10 text-center">
-                    <p className="font-medium text-gray-900">
+                <div className="rounded-xl border border-[#E7E2DE] bg-white p-10 text-center">
+                    <p className="font-medium text-[#18181B]">
                         Kamu belum membuat lowongan kerja
                     </p>
-                    <p className="mt-1 text-sm text-gray-500">
+                    <p className="mt-1 text-sm text-[#71717A]">
                         Buat lowongan pertamamu untuk mulai menerima pelamar.
                     </p>
                     <Link
                         href="/jobs/create"
-                        className="mt-4 inline-block rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                        className="mt-4 inline-block rounded-lg bg-[#C81E1E] px-4 py-2 text-sm font-medium text-white hover:bg-[#A31616]"
                     >
                         Buat Lowongan Sekarang
                     </Link>
@@ -257,13 +257,13 @@ export default function MyJobsSection() {
                         return (
                             <article
                                 key={job.id}
-                                className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+                                className="rounded-xl border border-[#E7E2DE] bg-white p-5 shadow-sm"
                             >
                                 {/* Job Header */}
-                                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 pb-4">
+                                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E7E2DE] pb-4">
                                     <div className="space-y-1.5">
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <h3 className="text-lg font-semibold text-gray-900">
+                                            <h3 className="text-lg font-semibold text-[#18181B]">
                                                 {job.title}
                                             </h3>
                                             <span
@@ -272,7 +272,7 @@ export default function MyJobsSection() {
                                                 {statusBadge.label}
                                             </span>
                                             {job.isUrgent && (
-                                                <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700">
+                                                <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-[#C81E1E]">
                                                     Urgent
                                                 </span>
                                             )}
@@ -280,14 +280,14 @@ export default function MyJobsSection() {
 
                                         <div className="flex flex-wrap items-center gap-2 text-xs">
                                             {job.category && (
-                                                <span className="rounded bg-blue-50 px-2 py-0.5 font-medium text-blue-700">
+                                                <span className="rounded bg-[#FDF2F2] px-2 py-0.5 font-medium text-[#C81E1E]">
                                                     {job.category.name}
                                                 </span>
                                             )}
-                                            <span className="rounded bg-gray-100 px-2 py-0.5 font-medium text-gray-700">
+                                            <span className="rounded bg-[#F4F2EE] px-2 py-0.5 font-medium text-[#52525B]">
                                                 {getJobTypeLabel(job.jobType)}
                                             </span>
-                                            <span className="text-gray-500">
+                                            <span className="text-[#71717A]">
                                                 Dibuat {formatShortDate(job.createdAt)}
                                             </span>
                                         </div>
@@ -304,7 +304,7 @@ export default function MyJobsSection() {
                                                     : "closed"
                                             )
                                         }
-                                        className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                                        className="rounded-lg border border-[#D6CFC9] bg-white px-3 py-1.5 text-xs font-medium text-[#52525B] hover:bg-[#FAF9F7] disabled:opacity-60"
                                     >
                                         {isJobBusy
                                             ? "Memproses..."
@@ -316,16 +316,16 @@ export default function MyJobsSection() {
 
                                 {/* Complete Job Details */}
                                 <div className="mt-4 space-y-3">
-                                    <p className="text-sm text-gray-700 whitespace-pre-line">
+                                    <p className="text-sm text-[#52525B] whitespace-pre-line">
                                         {job.description}
                                     </p>
 
-                                    <dl className="grid grid-cols-1 gap-3 rounded-lg bg-gray-50 p-3.5 text-xs sm:grid-cols-2 lg:grid-cols-3">
+                                    <dl className="grid grid-cols-1 gap-3 rounded-lg bg-[#FAF9F7] p-3.5 text-xs sm:grid-cols-2 lg:grid-cols-3">
                                         <div>
-                                            <dt className="font-medium text-gray-500">
+                                            <dt className="font-medium text-[#71717A]">
                                                 Gaji
                                             </dt>
-                                            <dd className="mt-0.5 font-semibold text-gray-900">
+                                            <dd className="mt-0.5 font-semibold text-[#18181B]">
                                                 {formatSalaryRange(
                                                     job.salaryMin,
                                                     job.salaryMax,
@@ -334,10 +334,10 @@ export default function MyJobsSection() {
                                             </dd>
                                         </div>
                                         <div>
-                                            <dt className="font-medium text-gray-500">
+                                            <dt className="font-medium text-[#71717A]">
                                                 Lokasi
                                             </dt>
-                                            <dd className="mt-0.5 text-gray-900">
+                                            <dd className="mt-0.5 text-[#18181B]">
                                                 {job.city}, {job.province}
                                                 {job.address
                                                     ? ` — ${job.address}`
@@ -345,35 +345,35 @@ export default function MyJobsSection() {
                                             </dd>
                                         </div>
                                         <div>
-                                            <dt className="font-medium text-gray-500">
+                                            <dt className="font-medium text-[#71717A]">
                                                 Kebutuhan Pekerja
                                             </dt>
-                                            <dd className="mt-0.5 text-gray-900">
+                                            <dd className="mt-0.5 text-[#18181B]">
                                                 {job.acceptedCount} /{" "}
                                                 {job.workersNeeded} diterima
                                             </dd>
                                         </div>
                                         <div>
-                                            <dt className="font-medium text-gray-500">
+                                            <dt className="font-medium text-[#71717A]">
                                                 Tanggal Mulai
                                             </dt>
-                                            <dd className="mt-0.5 text-gray-900">
+                                            <dd className="mt-0.5 text-[#18181B]">
                                                 {formatShortDate(job.startDate)}
                                             </dd>
                                         </div>
                                         <div>
-                                            <dt className="font-medium text-gray-500">
+                                            <dt className="font-medium text-[#71717A]">
                                                 Berlaku Hingga
                                             </dt>
-                                            <dd className="mt-0.5 text-gray-900">
+                                            <dd className="mt-0.5 text-[#18181B]">
                                                 {formatShortDate(job.expiresAt)}
                                             </dd>
                                         </div>
                                         <div>
-                                            <dt className="font-medium text-gray-500">
+                                            <dt className="font-medium text-[#71717A]">
                                                 Status Saat Ini
                                             </dt>
-                                            <dd className="mt-0.5 font-medium text-gray-900">
+                                            <dd className="mt-0.5 font-medium text-[#18181B]">
                                                 {statusBadge.label}
                                             </dd>
                                         </div>
@@ -381,15 +381,15 @@ export default function MyJobsSection() {
                                 </div>
 
                                 {/* Applicants List */}
-                                <div className="mt-5 border-t border-gray-100 pt-4">
+                                <div className="mt-5 border-t border-[#E7E2DE] pt-4">
                                     <div className="mb-3 flex items-center justify-between">
-                                        <h4 className="text-sm font-semibold text-gray-900">
+                                        <h4 className="text-sm font-semibold text-[#18181B]">
                                             Daftar Pelamar ({job.applicants.length})
                                         </h4>
                                     </div>
 
                                     {job.applicants.length === 0 ? (
-                                        <p className="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-4 text-center text-xs text-gray-500">
+                                        <p className="rounded-lg border border-dashed border-[#E7E2DE] bg-[#FAF9F7] p-4 text-center text-xs text-[#71717A]">
                                             Belum ada pelamar untuk lowongan ini.
                                         </p>
                                     ) : (
@@ -408,7 +408,7 @@ export default function MyJobsSection() {
                                                 return (
                                                     <div
                                                         key={app.applicationId}
-                                                        className="rounded-lg border border-gray-200 p-3.5"
+                                                        className="rounded-lg border border-[#E7E2DE] p-3.5"
                                                     >
                                                         <div className="flex flex-wrap items-start justify-between gap-3">
                                                             <div className="flex items-start gap-3">
@@ -426,7 +426,7 @@ export default function MyJobsSection() {
                                                                 />
                                                                 <div>
                                                                     <div className="flex flex-wrap items-center gap-2">
-                                                                        <p className="text-sm font-semibold text-gray-900">
+                                                                        <p className="text-sm font-semibold text-[#18181B]">
                                                                             {
                                                                                 applicantName
                                                                             }
@@ -434,7 +434,7 @@ export default function MyJobsSection() {
                                                                         {app
                                                                             .applicant
                                                                             ?.username && (
-                                                                            <span className="text-xs text-gray-500">
+                                                                            <span className="text-xs text-[#71717A]">
                                                                                 @
                                                                                 {
                                                                                     app
@@ -451,7 +451,7 @@ export default function MyJobsSection() {
                                                                             }
                                                                         </span>
                                                                     </div>
-                                                                    <p className="mt-0.5 text-xs text-gray-500">
+                                                                    <p className="mt-0.5 text-xs text-[#71717A]">
                                                                         {app
                                                                             .applicant
                                                                             ?.city
@@ -476,7 +476,7 @@ export default function MyJobsSection() {
                                                                         }
                                                                         target="_blank"
                                                                         rel="noopener noreferrer"
-                                                                        className="rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                                                                        className="rounded-lg border border-[#D6CFC9] bg-white px-2.5 py-1.5 text-xs font-medium text-[#52525B] hover:bg-[#FAF9F7]"
                                                                     >
                                                                         Lihat CV
                                                                     </a>
@@ -536,7 +536,7 @@ export default function MyJobsSection() {
                                                                                     false
                                                                                 )
                                                                             }
-                                                                            className="rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
+                                                                            className="rounded-lg border border-[rgba(200,30,30,0.28)] bg-white px-2.5 py-1.5 text-xs font-medium text-[#C81E1E] hover:bg-[#FDF2F2] disabled:opacity-60"
                                                                         >
                                                                             Tolak
                                                                         </button>
@@ -575,7 +575,7 @@ export default function MyJobsSection() {
                                                                                     }
                                                                                 )
                                                                             }
-                                                                            className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100"
+                                                                            className="rounded-lg border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] px-3 py-1.5 text-xs font-medium text-[#C81E1E] hover:bg-[#FCE8E8]"
                                                                         >
                                                                             Beri Rating Pekerja
                                                                         </button>
@@ -584,7 +584,7 @@ export default function MyJobsSection() {
                                                         </div>
 
                                                         {app.message && (
-                                                            <p className="mt-2.5 rounded-md bg-gray-50 px-3 py-2 text-xs text-gray-700">
+                                                            <p className="mt-2.5 rounded-md bg-[#FAF9F7] px-3 py-2 text-xs text-[#52525B]">
                                                                 &ldquo;{app.message}&rdquo;
                                                             </p>
                                                         )}

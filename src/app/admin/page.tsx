@@ -53,10 +53,10 @@ export default async function AdminOverviewPage() {
     return (
         <div className="space-y-6">
             <div>
-                <h1 className="text-2xl font-bold text-gray-900">
+                <h1 className="text-2xl font-bold text-[#18181B]">
                     Overview & Alerts
                 </h1>
-                <p className="mt-0.5 text-sm text-gray-600">
+                <p className="mt-0.5 text-sm text-[#52525B]">
                     Ringkasan laporan pengguna, alert risiko otomatis, dan pengajuan banding aktif.
                 </p>
             </div>
@@ -75,30 +75,30 @@ export default async function AdminOverviewPage() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <Link
                     href="/admin/queue"
-                    className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-blue-300"
+                    className="rounded-xl border border-[#E7E2DE] bg-white p-5 shadow-sm transition hover:border-[rgba(200,30,30,0.35)]"
                 >
-                    <p className="text-xs font-medium text-gray-500">
+                    <p className="text-xs font-medium text-[#71717A]">
                         Laporan Menunggu
                     </p>
-                    <p className="mt-2 text-3xl font-bold text-gray-900">
+                    <p className="mt-2 text-3xl font-bold text-[#18181B]">
                         {pendingReportsCount}
                     </p>
-                    <p className="mt-1 text-xs text-blue-600">
+                    <p className="mt-1 text-xs text-[#C81E1E]">
                         Lihat di Triage Queue →
                     </p>
                 </Link>
 
                 <Link
                     href="/admin/queue"
-                    className="rounded-xl border border-red-200 bg-white p-5 shadow-sm transition hover:border-red-300"
+                    className="rounded-xl border border-[rgba(200,30,30,0.28)] bg-white p-5 shadow-sm transition hover:border-red-300"
                 >
-                    <p className="text-xs font-medium text-red-600">
+                    <p className="text-xs font-medium text-[#C81E1E]">
                         Alert Risiko Tinggi
                     </p>
-                    <p className="mt-2 text-3xl font-bold text-red-700">
+                    <p className="mt-2 text-3xl font-bold text-[#C81E1E]">
                         {highRiskCount}
                     </p>
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-[#71717A]">
                         Belum diselesaikan
                     </p>
                 </Link>
@@ -113,7 +113,7 @@ export default async function AdminOverviewPage() {
                     <p className="mt-2 text-3xl font-bold text-amber-800">
                         {reviewSpikesCount}
                     </p>
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-[#71717A]">
                         Indikasi review bombing aktif
                     </p>
                 </Link>
@@ -122,39 +122,39 @@ export default async function AdminOverviewPage() {
                     href="/admin/queue"
                     className="rounded-xl border border-purple-200 bg-white p-5 shadow-sm transition hover:border-purple-300"
                 >
-                    <p className="text-xs font-medium text-purple-700">
+                    <p className="text-xs font-medium text-[#C81E1E]">
                         Pengajuan Banding Ban
                     </p>
                     <p className="mt-2 text-3xl font-bold text-purple-800">
                         {pendingAppealsCount}
                     </p>
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-[#71717A]">
                         Menunggu peninjauan CS
                     </p>
                 </Link>
             </div>
 
             {/* Recent Unresolved Risk Events */}
-            <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
+            <section className="rounded-xl border border-[#E7E2DE] bg-white p-5 shadow-sm">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E2DE] pb-3">
                     <div>
-                        <h2 className="text-base font-semibold text-gray-900">
+                        <h2 className="text-base font-semibold text-[#18181B]">
                             Alert Risiko Terbaru (Belum Selesai)
                         </h2>
-                        <p className="text-xs text-gray-500">
+                        <p className="text-xs text-[#71717A]">
                             Deteksi otomatis lowongan mencurigakan, 3+ laporan, dan lonjakan ulasan.
                         </p>
                     </div>
                     <Link
                         href="/admin/queue"
-                        className="rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-blue-700"
+                        className="rounded-lg bg-[#C81E1E] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#A31616]"
                     >
                         Buka Triage Queue
                     </Link>
                 </div>
 
                 {recentAlerts.length === 0 ? (
-                    <p className="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-6 text-center text-sm text-gray-500">
+                    <p className="rounded-lg border border-dashed border-[#E7E2DE] bg-[#FAF9F7] p-6 text-center text-sm text-[#71717A]">
                         Tidak ada alert risiko aktif saat ini.
                     </p>
                 ) : (
@@ -169,29 +169,29 @@ export default async function AdminOverviewPage() {
                             return (
                                 <div
                                     key={ev.id}
-                                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 p-3.5"
+                                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E7E2DE] p-3.5"
                                 >
                                     <div className="space-y-1">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span
                                                 className={`rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase ${
                                                     ev.severity === "high"
-                                                        ? "bg-red-100 text-red-700"
+                                                        ? "bg-red-100 text-[#C81E1E]"
                                                         : ev.severity === "medium"
                                                           ? "bg-amber-100 text-amber-800"
-                                                          : "bg-gray-100 text-gray-700"
+                                                          : "bg-[#F4F2EE] text-[#52525B]"
                                                 }`}
                                             >
                                                 {ev.severity}
                                             </span>
-                                            <span className="text-sm font-semibold text-gray-900">
+                                            <span className="text-sm font-semibold text-[#18181B]">
                                                 {getRiskEventLabel(ev.event_type)}
                                             </span>
-                                            <span className="rounded bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600">
+                                            <span className="rounded bg-[#F4F2EE] px-2 py-0.5 text-[11px] text-[#52525B]">
                                                 {ev.target_type}
                                             </span>
                                         </div>
-                                        <p className="text-xs text-gray-500">
+                                        <p className="text-xs text-[#71717A]">
                                             Target ID:{" "}
                                             <code className="font-mono">
                                                 {ev.target_id}
@@ -203,14 +203,14 @@ export default async function AdminOverviewPage() {
                                         {targetHref && (
                                             <Link
                                                 href={targetHref}
-                                                className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                                                className="rounded-lg border border-[#D6CFC9] bg-white px-3 py-1.5 text-xs font-medium text-[#52525B] hover:bg-[#FAF9F7]"
                                             >
                                                 Lihat Target
                                             </Link>
                                         )}
                                         <Link
                                             href="/admin/queue"
-                                            className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100"
+                                            className="rounded-lg bg-[#FDF2F2] px-3 py-1.5 text-xs font-medium text-[#C81E1E] hover:bg-[#FCE8E8]"
                                         >
                                             Tindaklanjuti
                                         </Link>

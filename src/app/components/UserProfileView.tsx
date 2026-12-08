@@ -3,6 +3,7 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import BrandLogo from "@/app/components/BrandLogo";
 import UserAvatar from "@/app/components/UserAvatar";
 import UserProfileMenu from "@/app/components/UserProfileMenu";
 import { prepareAvatarFile } from "@/app/lib/images/avatar";
@@ -30,7 +31,7 @@ type ProfileFormState = {
 };
 
 const inputClass =
-    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none";
+    "w-full rounded-lg border border-[#D6CFC9] bg-white px-3 py-2 text-sm text-[#18181B] focus:border-[#C81E1E] focus:outline-none";
 
 function formatGenderLabel(gender: "male" | "female" | ""): string {
     if (gender === "male") return "Laki-laki";
@@ -289,28 +290,14 @@ export default function UserProfileView({
     const displayUsername = profile?.username || "Pengguna";
 
     return (
-        <div className="min-h-screen bg-gray-50">
-            <header className="border-b border-gray-200 bg-white">
-                <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4">
-                    <div className="flex items-center gap-4">
-                        <Link
-                            href="/"
-                            className="text-xl font-bold text-gray-900 hover:text-blue-600"
-                        >
-                            CareerPlace
-                        </Link>
-                        <span className="text-gray-300">/</span>
-                        <span className="text-sm font-medium text-gray-600">
-                            Profil Pengguna
-                        </span>
-                    </div>
+        <div className="page-shell">
+            <header className="site-header">
+                <div className="container nav-wrap">
+                    <BrandLogo />
 
-                    <div className="flex items-center gap-3">
-                        <Link
-                            href="/"
-                            className="rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                        >
-                            Beranda
+                    <div className="header-actions">
+                        <Link href="/" className="back-link">
+                            ← Kembali ke Loker
                         </Link>
                         <UserProfileMenu
                             username={displayUsername}
@@ -321,15 +308,15 @@ export default function UserProfileView({
                 </div>
             </header>
 
-            <main className="mx-auto max-w-3xl space-y-6 px-4 py-6">
+            <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-8">
                 {initialError || !profile ? (
-                    <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center">
-                        <p className="text-sm text-red-700">
+                    <div className="rounded-xl border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] p-6 text-center">
+                        <p className="text-sm text-[#C81E1E]">
                             {initialError || "Data profil tidak dapat dimuat."}
                         </p>
                         <Link
                             href="/"
-                            className="mt-3 inline-block rounded-lg border border-red-300 bg-white px-4 py-1.5 text-sm font-medium text-red-700 hover:bg-red-100"
+                            className="mt-3 inline-block rounded-lg border border-red-300 bg-white px-4 py-1.5 text-sm font-medium text-[#C81E1E] hover:bg-red-100"
                         >
                             Kembali ke Beranda
                         </Link>
@@ -337,7 +324,7 @@ export default function UserProfileView({
                 ) : (
                     <>
                         {/* Profile Identity Header */}
-                        <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+                        <section className="rounded-xl border border-[#E7E2DE] bg-white p-6 shadow-sm">
                             <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
                                 <div className="relative inline-block shrink-0">
                                     <UserAvatar
@@ -368,7 +355,7 @@ export default function UserProfileView({
                                         disabled={uploadingAvatar}
                                         title="Ubah foto profil"
                                         aria-label="Ubah foto profil"
-                                        className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-blue-600 text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                        className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-[#C81E1E] text-white shadow-sm transition hover:bg-[#A31616] disabled:cursor-not-allowed disabled:opacity-60"
                                     >
                                         <svg
                                             className="h-3.5 w-3.5"
@@ -389,7 +376,7 @@ export default function UserProfileView({
                                 </div>
                                 <div className="min-w-0 flex-1">
                                     <div className="flex flex-wrap items-center justify-center gap-2.5 sm:justify-start">
-                                        <h1 className="truncate text-2xl font-bold text-gray-900">
+                                        <h1 className="truncate text-2xl font-bold text-[#18181B]">
                                             {profile.username}
                                         </h1>
                                         <button
@@ -401,16 +388,16 @@ export default function UserProfileView({
                                                     ? "Ubah username"
                                                     : `Dapat diubah kembali pada ${formatShortDate(usernameCooldown.nextAllowedAt)}`
                                             }
-                                            className="rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
+                                            className="rounded-lg border border-[#D6CFC9] bg-white px-2.5 py-1 text-xs font-medium text-[#52525B] transition hover:bg-[#FAF9F7] disabled:cursor-not-allowed disabled:bg-[#F4F2EE] disabled:text-[#71717A]"
                                         >
                                             Ubah Username
                                         </button>
                                     </div>
-                                    <p className="mt-0.5 text-sm text-gray-500">
+                                    <p className="mt-0.5 text-sm text-[#71717A]">
                                         {profile.fullName || "Nama lengkap belum diisi"}
                                     </p>
                                     {profile.email && (
-                                        <p className="mt-1 text-xs text-gray-400">
+                                        <p className="mt-1 text-xs text-[#71717A]">
                                             {profile.email}
                                         </p>
                                     )}
@@ -428,7 +415,7 @@ export default function UserProfileView({
                             </div>
 
                             {avatarError && (
-                                <p className="mt-3 text-xs text-red-600">
+                                <p className="mt-3 text-xs text-[#C81E1E]">
                                     {avatarError}
                                 </p>
                             )}
@@ -445,13 +432,13 @@ export default function UserProfileView({
                         </section>
 
                         {/* Onboarding Information Section */}
-                        <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-                            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4">
+                        <section className="rounded-xl border border-[#E7E2DE] bg-white p-6 shadow-sm">
+                            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E2DE] pb-4">
                                 <div>
-                                    <h2 className="text-base font-semibold text-gray-900">
+                                    <h2 className="text-base font-semibold text-[#18181B]">
                                         Informasi Pribadi
                                     </h2>
-                                    <p className="text-xs text-gray-500">
+                                    <p className="text-xs text-[#71717A]">
                                         Data diri yang kamu masukkan saat melengkapi profil.
                                     </p>
                                 </div>
@@ -459,7 +446,7 @@ export default function UserProfileView({
                                     <button
                                         type="button"
                                         onClick={handleStartEdit}
-                                        className="rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                                        className="rounded-lg border border-[#D6CFC9] bg-white px-3.5 py-2 text-sm font-medium text-[#52525B] hover:bg-[#FAF9F7]"
                                     >
                                         Ubah Informasi
                                     </button>
@@ -475,50 +462,50 @@ export default function UserProfileView({
                             {!isEditing ? (
                                 <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <div>
-                                        <dt className="text-xs font-medium text-gray-500">
+                                        <dt className="text-xs font-medium text-[#71717A]">
                                             Nama Lengkap
                                         </dt>
-                                        <dd className="mt-1 text-sm text-gray-900">
+                                        <dd className="mt-1 text-sm text-[#18181B]">
                                             {profile.fullName || "-"}
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt className="text-xs font-medium text-gray-500">
+                                        <dt className="text-xs font-medium text-[#71717A]">
                                             Tanggal Lahir
                                         </dt>
-                                        <dd className="mt-1 text-sm text-gray-900">
+                                        <dd className="mt-1 text-sm text-[#18181B]">
                                             {formatLongIsoDate(profile.birthDate)}
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt className="text-xs font-medium text-gray-500">
+                                        <dt className="text-xs font-medium text-[#71717A]">
                                             Jenis Kelamin
                                         </dt>
-                                        <dd className="mt-1 text-sm text-gray-900">
+                                        <dd className="mt-1 text-sm text-[#18181B]">
                                             {formatGenderLabel(profile.gender)}
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt className="text-xs font-medium text-gray-500">
+                                        <dt className="text-xs font-medium text-[#71717A]">
                                             No. HP
                                         </dt>
-                                        <dd className="mt-1 text-sm text-gray-900">
+                                        <dd className="mt-1 text-sm text-[#18181B]">
                                             {profile.phone || "-"}
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt className="text-xs font-medium text-gray-500">
+                                        <dt className="text-xs font-medium text-[#71717A]">
                                             Provinsi
                                         </dt>
-                                        <dd className="mt-1 text-sm text-gray-900">
+                                        <dd className="mt-1 text-sm text-[#18181B]">
                                             {profile.province || "-"}
                                         </dd>
                                     </div>
                                     <div>
-                                        <dt className="text-xs font-medium text-gray-500">
+                                        <dt className="text-xs font-medium text-[#71717A]">
                                             Kota/Kabupaten
                                         </dt>
-                                        <dd className="mt-1 text-sm text-gray-900">
+                                        <dd className="mt-1 text-sm text-[#18181B]">
                                             {profile.city || "-"}
                                         </dd>
                                     </div>
@@ -533,7 +520,7 @@ export default function UserProfileView({
                                         <div className="space-y-1 sm:col-span-2">
                                             <label
                                                 htmlFor="profile-fullName"
-                                                className="text-sm font-medium text-gray-700"
+                                                className="text-sm font-medium text-[#52525B]"
                                             >
                                                 Nama lengkap
                                             </label>
@@ -550,7 +537,7 @@ export default function UserProfileView({
                                                 className={inputClass}
                                             />
                                             {fieldErrors.fullName && (
-                                                <p className="text-xs text-red-600">
+                                                <p className="text-xs text-[#C81E1E]">
                                                     {fieldErrors.fullName}
                                                 </p>
                                             )}
@@ -559,7 +546,7 @@ export default function UserProfileView({
                                         <div className="space-y-1">
                                             <label
                                                 htmlFor="profile-birthDate"
-                                                className="text-sm font-medium text-gray-700"
+                                                className="text-sm font-medium text-[#52525B]"
                                             >
                                                 Tanggal lahir
                                             </label>
@@ -576,7 +563,7 @@ export default function UserProfileView({
                                                 className={inputClass}
                                             />
                                             {fieldErrors.birthDate && (
-                                                <p className="text-xs text-red-600">
+                                                <p className="text-xs text-[#C81E1E]">
                                                     {fieldErrors.birthDate}
                                                 </p>
                                             )}
@@ -585,7 +572,7 @@ export default function UserProfileView({
                                         <div className="space-y-1">
                                             <label
                                                 htmlFor="profile-gender"
-                                                className="text-sm font-medium text-gray-700"
+                                                className="text-sm font-medium text-[#52525B]"
                                             >
                                                 Jenis kelamin
                                             </label>
@@ -608,7 +595,7 @@ export default function UserProfileView({
                                                 <option value="female">Perempuan</option>
                                             </select>
                                             {fieldErrors.gender && (
-                                                <p className="text-xs text-red-600">
+                                                <p className="text-xs text-[#C81E1E]">
                                                     {fieldErrors.gender}
                                                 </p>
                                             )}
@@ -617,7 +604,7 @@ export default function UserProfileView({
                                         <div className="space-y-1">
                                             <label
                                                 htmlFor="profile-province"
-                                                className="text-sm font-medium text-gray-700"
+                                                className="text-sm font-medium text-[#52525B]"
                                             >
                                                 Provinsi
                                             </label>
@@ -634,7 +621,7 @@ export default function UserProfileView({
                                                 className={inputClass}
                                             />
                                             {fieldErrors.province && (
-                                                <p className="text-xs text-red-600">
+                                                <p className="text-xs text-[#C81E1E]">
                                                     {fieldErrors.province}
                                                 </p>
                                             )}
@@ -643,7 +630,7 @@ export default function UserProfileView({
                                         <div className="space-y-1">
                                             <label
                                                 htmlFor="profile-city"
-                                                className="text-sm font-medium text-gray-700"
+                                                className="text-sm font-medium text-[#52525B]"
                                             >
                                                 Kota/Kabupaten
                                             </label>
@@ -660,7 +647,7 @@ export default function UserProfileView({
                                                 className={inputClass}
                                             />
                                             {fieldErrors.city && (
-                                                <p className="text-xs text-red-600">
+                                                <p className="text-xs text-[#C81E1E]">
                                                     {fieldErrors.city}
                                                 </p>
                                             )}
@@ -669,7 +656,7 @@ export default function UserProfileView({
                                         <div className="space-y-1 sm:col-span-2">
                                             <label
                                                 htmlFor="profile-phone"
-                                                className="text-sm font-medium text-gray-700"
+                                                className="text-sm font-medium text-[#52525B]"
                                             >
                                                 No. HP
                                             </label>
@@ -687,7 +674,7 @@ export default function UserProfileView({
                                                 className={inputClass}
                                             />
                                             {fieldErrors.phone && (
-                                                <p className="text-xs text-red-600">
+                                                <p className="text-xs text-[#C81E1E]">
                                                     {fieldErrors.phone}
                                                 </p>
                                             )}
@@ -695,24 +682,24 @@ export default function UserProfileView({
                                     </div>
 
                                     {formError && (
-                                        <p className="text-sm text-red-600">
+                                        <p className="text-sm text-[#C81E1E]">
                                             {formError}
                                         </p>
                                     )}
 
-                                    <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-4">
+                                    <div className="flex items-center justify-end gap-2 border-t border-[#E7E2DE] pt-4">
                                         <button
                                             type="button"
                                             onClick={handleCancelEdit}
                                             disabled={saving}
-                                            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                                            className="rounded-lg border border-[#D6CFC9] bg-white px-4 py-2 text-sm font-medium text-[#52525B] hover:bg-[#FAF9F7] disabled:opacity-60"
                                         >
                                             Batal
                                         </button>
                                         <button
                                             type="submit"
                                             disabled={saving}
-                                            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                                            className="rounded-lg bg-[#C81E1E] px-4 py-2 text-sm font-medium text-white hover:bg-[#A31616] disabled:opacity-60"
                                         >
                                             {saving
                                                 ? "Menyimpan..."
@@ -724,13 +711,13 @@ export default function UserProfileView({
                         </section>
 
                         {/* KTP Verification Section (UI-only placeholder) */}
-                        <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-                            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 pb-4">
+                        <section className="rounded-xl border border-[#E7E2DE] bg-white p-6 shadow-sm">
+                            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E7E2DE] pb-4">
                                 <div>
-                                    <h2 className="text-base font-semibold text-gray-900">
+                                    <h2 className="text-base font-semibold text-[#18181B]">
                                         Verifikasi KTP
                                     </h2>
-                                    <p className="mt-0.5 text-xs text-gray-500">
+                                    <p className="mt-0.5 text-xs text-[#71717A]">
                                         Verifikasi identitas dengan KTP untuk meningkatkan kepercayaan akunmu di CareerPlace.
                                     </p>
                                 </div>
@@ -741,31 +728,31 @@ export default function UserProfileView({
 
                             <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <div>
-                                    <dt className="text-xs font-medium text-gray-500">
+                                    <dt className="text-xs font-medium text-[#71717A]">
                                         Status Saat Ini
                                     </dt>
-                                    <dd className="mt-1 text-sm text-gray-900">
+                                    <dd className="mt-1 text-sm text-[#18181B]">
                                         Belum Terverifikasi
                                     </dd>
                                 </div>
                                 <div>
-                                    <dt className="text-xs font-medium text-gray-500">
+                                    <dt className="text-xs font-medium text-[#71717A]">
                                         Dokumen KTP
                                     </dt>
-                                    <dd className="mt-1 text-sm text-gray-500">
+                                    <dd className="mt-1 text-sm text-[#71717A]">
                                         Belum diunggah
                                     </dd>
                                 </div>
                             </dl>
 
-                            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-gray-200 bg-gray-50 px-4 py-3">
-                                <p className="text-xs text-gray-500">
+                            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-[#E7E2DE] bg-[#FAF9F7] px-4 py-3">
+                                <p className="text-xs text-[#71717A]">
                                     Fitur pengunggahan dan verifikasi KTP belum tersedia saat ini.
                                 </p>
                                 <button
                                     type="button"
                                     disabled
-                                    className="cursor-not-allowed rounded-lg bg-gray-200 px-3.5 py-2 text-xs font-medium text-gray-500"
+                                    className="cursor-not-allowed rounded-lg bg-gray-200 px-3.5 py-2 text-xs font-medium text-[#71717A]"
                                 >
                                     Ajukan Verifikasi KTP
                                 </button>
@@ -783,7 +770,7 @@ export default function UserProfileView({
                     aria-labelledby="username-modal-title"
                     className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
                 >
-                    <div className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-6 shadow-xl">
+                    <div className="w-full max-w-md rounded-xl border border-[#E7E2DE] bg-white p-6 shadow-xl">
                         {usernameModalStep === "input" ? (
                             <form
                                 onSubmit={handleContinueUsernameConfirm}
@@ -794,18 +781,18 @@ export default function UserProfileView({
                                     <div>
                                         <h3
                                             id="username-modal-title"
-                                            className="text-base font-semibold text-gray-900"
+                                            className="text-base font-semibold text-[#18181B]"
                                         >
                                             Ubah Username
                                         </h3>
-                                        <p className="mt-1 text-xs text-gray-500">
+                                        <p className="mt-1 text-xs text-[#71717A]">
                                             Username hanya dapat diubah 1 kali setiap 2 minggu.
                                         </p>
                                     </div>
                                     <button
                                         type="button"
                                         onClick={handleCloseUsernameModal}
-                                        className="text-xs text-gray-500 hover:text-gray-700"
+                                        className="text-xs text-[#71717A] hover:text-[#52525B]"
                                     >
                                         Tutup
                                     </button>
@@ -814,7 +801,7 @@ export default function UserProfileView({
                                 <div className="space-y-1">
                                     <label
                                         htmlFor="new-username"
-                                        className="text-xs font-medium text-gray-700"
+                                        className="text-xs font-medium text-[#52525B]"
                                     >
                                         Username baru
                                     </label>
@@ -830,28 +817,28 @@ export default function UserProfileView({
                                         autoFocus
                                         className={inputClass}
                                     />
-                                    <p className="text-[11px] text-gray-500">
+                                    <p className="text-[11px] text-[#71717A]">
                                         3–30 karakter: huruf, angka, titik (.), garis bawah (_), atau tanda hubung (-).
                                     </p>
                                 </div>
 
                                 {usernameError && (
-                                    <p className="text-xs text-red-600">
+                                    <p className="text-xs text-[#C81E1E]">
                                         {usernameError}
                                     </p>
                                 )}
 
-                                <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-3">
+                                <div className="flex items-center justify-end gap-2 border-t border-[#E7E2DE] pt-3">
                                     <button
                                         type="button"
                                         onClick={handleCloseUsernameModal}
-                                        className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                                        className="rounded-lg border border-[#D6CFC9] bg-white px-4 py-2 text-sm font-medium text-[#52525B] hover:bg-[#FAF9F7]"
                                     >
                                         Batal
                                     </button>
                                     <button
                                         type="submit"
-                                        className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                                        className="rounded-lg bg-[#C81E1E] px-4 py-2 text-sm font-medium text-white hover:bg-[#A31616]"
                                     >
                                         Lanjutkan
                                     </button>
@@ -862,17 +849,17 @@ export default function UserProfileView({
                                 <div>
                                     <h3
                                         id="username-modal-title"
-                                        className="text-base font-semibold text-gray-900"
+                                        className="text-base font-semibold text-[#18181B]"
                                     >
                                         Konfirmasi Perubahan Username
                                     </h3>
-                                    <p className="mt-2 text-sm text-gray-700">
+                                    <p className="mt-2 text-sm text-[#52525B]">
                                         Apakah kamu yakin ingin mengubah username dari{" "}
-                                        <span className="font-semibold text-gray-900">
+                                        <span className="font-semibold text-[#18181B]">
                                             {profile.username}
                                         </span>{" "}
                                         menjadi{" "}
-                                        <span className="font-semibold text-blue-700">
+                                        <span className="font-semibold text-[#C81E1E]">
                                             {usernameDraft}
                                         </span>
                                         ?
@@ -885,12 +872,12 @@ export default function UserProfileView({
                                 </div>
 
                                 {usernameError && (
-                                    <p className="text-xs text-red-600">
+                                    <p className="text-xs text-[#C81E1E]">
                                         {usernameError}
                                     </p>
                                 )}
 
-                                <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-3">
+                                <div className="flex items-center justify-end gap-2 border-t border-[#E7E2DE] pt-3">
                                     <button
                                         type="button"
                                         disabled={savingUsername}
@@ -898,7 +885,7 @@ export default function UserProfileView({
                                             setUsernameError("");
                                             setUsernameModalStep("input");
                                         }}
-                                        className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                                        className="rounded-lg border border-[#D6CFC9] bg-white px-4 py-2 text-sm font-medium text-[#52525B] hover:bg-[#FAF9F7] disabled:opacity-60"
                                     >
                                         Kembali
                                     </button>
@@ -906,7 +893,7 @@ export default function UserProfileView({
                                         type="button"
                                         disabled={savingUsername}
                                         onClick={handleConfirmUsernameChange}
-                                        className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                                        className="rounded-lg bg-[#C81E1E] px-4 py-2 text-sm font-medium text-white hover:bg-[#A31616] disabled:opacity-60"
                                     >
                                         {savingUsername
                                             ? "Menyimpan..."
