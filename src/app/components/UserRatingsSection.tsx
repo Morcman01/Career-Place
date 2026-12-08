@@ -16,7 +16,7 @@ import {
 } from "@/app/lib/dashboard/types";
 
 const selectClass =
-    "rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 focus:border-blue-500 focus:outline-none";
+    "rounded-lg border border-[#D6CFC9] bg-white px-3 py-2 text-xs font-medium text-[#52525B] focus:border-[#C81E1E] focus:outline-none";
 
 const EMPTY_SUMMARY: UserReviewsSummary = {
     averageRating: 0,
@@ -125,10 +125,10 @@ export default function UserRatingsSection() {
     return (
         <div className="space-y-6">
             <div>
-                <h2 className="text-xl font-bold text-gray-900">
+                <h2 className="text-xl font-bold text-[#18181B]">
                     Rating dan Ulasan
                 </h2>
-                <p className="mt-0.5 text-sm text-gray-600">
+                <p className="mt-0.5 text-sm text-[#52525B]">
                     Lihat penilaian dari pengguna lain yang pernah berinteraksi denganmu dan berikan rating atas pengalaman kerja sama.
                 </p>
             </div>
@@ -140,11 +140,11 @@ export default function UserRatingsSection() {
             )}
 
             {/* Rating Summary Card */}
-            <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+            <section className="rounded-xl border border-[#E7E2DE] bg-white p-5 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div className="flex items-center gap-4">
                         <div className="text-center">
-                            <p className="text-3xl font-bold text-gray-900">
+                            <p className="text-3xl font-bold text-[#18181B]">
                                 {summary.totalReviews > 0
                                     ? summary.averageRating.toFixed(1)
                                     : "-"}
@@ -156,19 +156,19 @@ export default function UserRatingsSection() {
                                 />
                             </div>
                         </div>
-                        <div className="border-l border-gray-200 pl-4 text-xs text-gray-600 space-y-1">
-                            <p className="text-sm font-semibold text-gray-900">
+                        <div className="border-l border-[#E7E2DE] pl-4 text-xs text-[#52525B] space-y-1">
+                            <p className="text-sm font-semibold text-[#18181B]">
                                 {summary.totalReviews} Total Ulasan
                             </p>
                             <p>
                                 Sebagai Pekerja:{" "}
-                                <span className="font-medium text-gray-800">
+                                <span className="font-medium text-[#18181B]">
                                     {summary.asWorkerCount}
                                 </span>
                             </p>
                             <p>
                                 Sebagai Pemberi Kerja:{" "}
-                                <span className="font-medium text-gray-800">
+                                <span className="font-medium text-[#18181B]">
                                     {summary.asEmployerCount}
                                 </span>
                             </p>
@@ -176,14 +176,14 @@ export default function UserRatingsSection() {
                     </div>
 
                     {/* Sub-tabs: Ulasan Diterima vs Beri Rating */}
-                    <div className="inline-flex rounded-xl border border-gray-200 bg-gray-50 p-1">
+                    <div className="inline-flex rounded-xl border border-[#E7E2DE] bg-[#FAF9F7] p-1">
                         <button
                             type="button"
                             onClick={() => setSubTab("received")}
                             className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
                                 subTab === "received"
-                                    ? "bg-blue-600 text-white shadow-sm"
-                                    : "text-gray-600 hover:text-gray-900"
+                                    ? "bg-[#C81E1E] text-white shadow-sm"
+                                    : "text-[#52525B] hover:text-[#18181B]"
                             }`}
                         >
                             Ulasan Diterima ({summary.totalReviews})
@@ -193,8 +193,8 @@ export default function UserRatingsSection() {
                             onClick={() => setSubTab("give")}
                             className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
                                 subTab === "give"
-                                    ? "bg-blue-600 text-white shadow-sm"
-                                    : "text-gray-600 hover:text-gray-900"
+                                    ? "bg-[#C81E1E] text-white shadow-sm"
+                                    : "text-[#52525B] hover:text-[#18181B]"
                             }`}
                         >
                             <span>Beri Rating</span>
@@ -203,7 +203,7 @@ export default function UserRatingsSection() {
                                     className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
                                         subTab === "give"
                                             ? "bg-white/20 text-white"
-                                            : "bg-blue-600 text-white"
+                                            : "bg-[#C81E1E] text-white"
                                     }`}
                                 >
                                     {pendingRatingCount}
@@ -217,7 +217,7 @@ export default function UserRatingsSection() {
             {subTab === "received" ? (
                 <section className="space-y-4">
                     {/* Filter Bar: Waktu, Bintang (1-5), Status Review (Pekerja / Pemberi Kerja) */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7E2DE] bg-white p-4 shadow-sm">
                         <div className="flex flex-wrap items-center gap-2.5">
                             <select
                                 aria-label="Filter rentang waktu"
@@ -292,7 +292,7 @@ export default function UserRatingsSection() {
                             <button
                                 type="button"
                                 onClick={handleResetFilters}
-                                className="text-xs font-medium text-blue-600 hover:underline"
+                                className="text-xs font-medium text-[#C81E1E] hover:underline"
                             >
                                 Reset Filter
                             </button>
@@ -301,30 +301,30 @@ export default function UserRatingsSection() {
 
                     {loading ? (
                         <div className="space-y-3">
-                            <div className="h-28 animate-pulse rounded-xl border border-gray-200 bg-white" />
-                            <div className="h-28 animate-pulse rounded-xl border border-gray-200 bg-white" />
+                            <div className="h-28 animate-pulse rounded-xl border border-[#E7E2DE] bg-white" />
+                            <div className="h-28 animate-pulse rounded-xl border border-[#E7E2DE] bg-white" />
                         </div>
                     ) : error ? (
-                        <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center">
-                            <p className="text-sm text-red-700">{error}</p>
+                        <div className="rounded-xl border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] p-6 text-center">
+                            <p className="text-sm text-[#C81E1E]">{error}</p>
                             <button
                                 type="button"
                                 onClick={() =>
                                     setReloadCounter((prev) => prev + 1)
                                 }
-                                className="mt-3 rounded-lg border border-red-300 bg-white px-4 py-1.5 text-sm font-medium text-red-700 hover:bg-red-100"
+                                className="mt-3 rounded-lg border border-red-300 bg-white px-4 py-1.5 text-sm font-medium text-[#C81E1E] hover:bg-red-100"
                             >
                                 Coba Lagi
                             </button>
                         </div>
                     ) : reviews.length === 0 ? (
-                        <div className="rounded-xl border border-gray-200 bg-white p-10 text-center">
-                            <p className="font-medium text-gray-900">
+                        <div className="rounded-xl border border-[#E7E2DE] bg-white p-10 text-center">
+                            <p className="font-medium text-[#18181B]">
                                 {hasActiveFilters
                                     ? "Tidak ada ulasan yang cocok dengan filter"
                                     : "Belum ada ulasan yang diterima"}
                             </p>
-                            <p className="mt-1 text-xs text-gray-500">
+                            <p className="mt-1 text-xs text-[#71717A]">
                                 {hasActiveFilters
                                     ? "Coba ubah atau reset filter waktu, bintang, atau status review."
                                     : "Ulasan akan muncul di sini setelah pemberi kerja atau pekerja yang pernah berinteraksi denganmu memberikan penilaian."}
@@ -341,7 +341,7 @@ export default function UserRatingsSection() {
                                 return (
                                     <article
                                         key={rev.id}
-                                        className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm"
+                                        className="rounded-xl border border-[#E7E2DE] bg-white p-5 shadow-sm"
                                     >
                                         <div className="flex flex-wrap items-start justify-between gap-3">
                                             <div className="flex items-center gap-3">
@@ -355,14 +355,14 @@ export default function UserRatingsSection() {
                                                 />
                                                 <div>
                                                     <div className="flex flex-wrap items-center gap-2">
-                                                        <p className="text-sm font-semibold text-gray-900">
+                                                        <p className="text-sm font-semibold text-[#18181B]">
                                                             {reviewerName}
                                                         </p>
                                                         <span
                                                             className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
                                                                 isWorkerRole
-                                                                    ? "bg-blue-50 text-blue-700"
-                                                                    : "bg-purple-50 text-purple-700"
+                                                                    ? "bg-[#FDF2F2] text-[#C81E1E]"
+                                                                    : "bg-purple-50 text-[#C81E1E]"
                                                             }`}
                                                         >
                                                             {isWorkerRole
@@ -370,7 +370,7 @@ export default function UserRatingsSection() {
                                                                 : "Sebagai Pemberi Kerja"}
                                                         </span>
                                                     </div>
-                                                    <p className="text-xs text-gray-500">
+                                                    <p className="text-xs text-[#71717A]">
                                                         Pekerjaan: {rev.jobTitle} •{" "}
                                                         {formatShortDate(
                                                             rev.createdAt
@@ -383,18 +383,18 @@ export default function UserRatingsSection() {
                                                 <StarDisplay
                                                     rating={rev.rating}
                                                 />
-                                                <span className="text-xs font-semibold text-gray-700">
+                                                <span className="text-xs font-semibold text-[#52525B]">
                                                     {rev.rating}.0
                                                 </span>
                                             </div>
                                         </div>
 
                                         {rev.comment ? (
-                                            <p className="mt-3 text-sm text-gray-700">
+                                            <p className="mt-3 text-sm text-[#52525B]">
                                                 {rev.comment}
                                             </p>
                                         ) : (
-                                            <p className="mt-3 text-xs italic text-gray-400">
+                                            <p className="mt-3 text-xs italic text-[#71717A]">
                                                 Tidak ada komentar tertulis.
                                             </p>
                                         )}
@@ -405,22 +405,22 @@ export default function UserRatingsSection() {
                     )}
                 </section>
             ) : (
-                <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-                    <div className="mb-4 border-b border-gray-100 pb-3">
-                        <h3 className="text-base font-semibold text-gray-900">
+                <section className="rounded-xl border border-[#E7E2DE] bg-white p-5 shadow-sm">
+                    <div className="mb-4 border-b border-[#E7E2DE] pb-3">
+                        <h3 className="text-base font-semibold text-[#18181B]">
                             Pengguna yang Pernah Berinteraksi Denganmu
                         </h3>
-                        <p className="text-xs text-gray-500">
+                        <p className="text-xs text-[#71717A]">
                             Kamu dapat menilai pekerja yang pernah kamu terima atau pemberi kerja yang pernah menerimamu.
                         </p>
                     </div>
 
                     {eligibleInteractions.length === 0 ? (
-                        <div className="rounded-lg border border-gray-200 bg-gray-50 p-6 text-center">
-                            <p className="text-sm font-medium text-gray-800">
+                        <div className="rounded-lg border border-[#E7E2DE] bg-[#FAF9F7] p-6 text-center">
+                            <p className="text-sm font-medium text-[#18181B]">
                                 Belum ada interaksi pekerjaan yang bisa dinilai
                             </p>
-                            <p className="mt-1 text-xs text-gray-500">
+                            <p className="mt-1 text-xs text-[#71717A]">
                                 Interaksi akan muncul di sini setelah ada lamaran yang diterima (baik kamu sebagai pemberi kerja maupun sebagai pekerja).
                             </p>
                         </div>
@@ -436,7 +436,7 @@ export default function UserRatingsSection() {
                                 return (
                                     <div
                                         key={item.applicationId}
-                                        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 p-4"
+                                        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E7E2DE] p-4"
                                     >
                                         <div className="flex items-center gap-3">
                                             <UserAvatar
@@ -449,14 +449,14 @@ export default function UserRatingsSection() {
                                             />
                                             <div>
                                                 <div className="flex flex-wrap items-center gap-2">
-                                                    <p className="text-sm font-semibold text-gray-900">
+                                                    <p className="text-sm font-semibold text-[#18181B]">
                                                         {targetName}
                                                     </p>
                                                     <span
                                                         className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
                                                             isRatingWorker
-                                                                ? "bg-blue-50 text-blue-700"
-                                                                : "bg-purple-50 text-purple-700"
+                                                                ? "bg-[#FDF2F2] text-[#C81E1E]"
+                                                                : "bg-purple-50 text-[#C81E1E]"
                                                         }`}
                                                     >
                                                         {isRatingWorker
@@ -464,7 +464,7 @@ export default function UserRatingsSection() {
                                                             : "Nilai sebagai Pemberi Kerja"}
                                                     </span>
                                                 </div>
-                                                <p className="text-xs text-gray-500">
+                                                <p className="text-xs text-[#71717A]">
                                                     Pekerjaan: {item.jobTitle} •{" "}
                                                     Diterima{" "}
                                                     {formatShortDate(item.acceptedAt)}
@@ -495,7 +495,7 @@ export default function UserRatingsSection() {
                                                             item.revieweeRole,
                                                     })
                                                 }
-                                                className="rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+                                                className="rounded-lg bg-[#C81E1E] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#A31616]"
                                             >
                                                 Beri Rating
                                             </button>

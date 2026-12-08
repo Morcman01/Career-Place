@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Image from "next/image";
 import {
     getQuickQuestions,
     getWelcomeMessage,
@@ -133,27 +134,38 @@ export default function ChatbotWidget() {
     }
 
     return (
-        <div className="fixed right-4 bottom-4 z-50 flex flex-col items-end">
+        <div className="fixed right-5 bottom-5 z-50 flex flex-col items-end">
             {open && (
                 <section
-                    aria-label="Konsultan Karier CareerPlace"
-                    className="mb-3 flex h-[32rem] w-[22rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg sm:w-96"
+                    aria-label="Konsultan Karier Careerplace"
+                    className="mb-3 flex h-[32rem] w-[22rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-[#E7E2DE] bg-white shadow-[0_20px_48px_-16px_rgba(24,24,27,0.22)] sm:w-96"
                 >
-                    <header className="flex items-center justify-between border-b border-gray-200 bg-blue-600 px-4 py-3 text-white">
-                        <div>
-                            <h2 className="text-sm font-semibold">
-                                Konsultan Karier
-                            </h2>
-                            <p className="text-xs text-blue-100">
-                                Asisten CareerPlace
-                            </p>
+                    <header className="flex items-center justify-between border-b border-[#E7E2DE] bg-[#FAF9F7] px-4 py-3">
+                        <div className="flex items-center gap-2.5">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2]">
+                                <Image
+                                    src="/images/mascot-antena.jpg"
+                                    alt="Si Antena"
+                                    width={36}
+                                    height={36}
+                                    className="mascot-img h-full w-full object-cover"
+                                />
+                            </span>
+                            <div>
+                                <h2 className="text-sm font-bold text-[#18181B]">
+                                    Konsultan Karier
+                                </h2>
+                                <p className="text-xs text-[#71717A]">
+                                    Si Antena · Careerplace
+                                </p>
+                            </div>
                         </div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1">
                             <button
                                 type="button"
                                 onClick={handleReset}
                                 disabled={loading}
-                                className="rounded-lg px-2 py-1 text-xs font-medium text-blue-100 hover:bg-blue-700 hover:text-white disabled:opacity-50"
+                                className="rounded-lg px-2 py-1 text-xs font-semibold text-[#52525B] transition hover:bg-[#FDF2F2] hover:text-[#C81E1E] disabled:opacity-50"
                             >
                                 Reset
                             </button>
@@ -161,14 +173,14 @@ export default function ChatbotWidget() {
                                 type="button"
                                 onClick={() => setOpen(false)}
                                 aria-label="Tutup chat"
-                                className="rounded-lg px-2 py-1 text-xs font-medium text-blue-100 hover:bg-blue-700 hover:text-white"
+                                className="rounded-lg px-2 py-1 text-xs font-semibold text-[#52525B] transition hover:bg-[#FDF2F2] hover:text-[#C81E1E]"
                             >
                                 Tutup
                             </button>
                         </div>
                     </header>
 
-                    <div className="flex-1 space-y-3 overflow-y-auto bg-gray-50 p-3">
+                    <div className="flex-1 space-y-3 overflow-y-auto bg-[#FAF9F7] p-3.5">
                         {messages.map((msg) => {
                             const isUser = msg.sender === "user";
                             return (
@@ -179,17 +191,17 @@ export default function ChatbotWidget() {
                                     }`}
                                 >
                                     <div
-                                        className={`max-w-[85%] rounded-xl px-3 py-2 text-sm leading-relaxed ${
+                                        className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
                                             isUser
-                                                ? "bg-blue-600 text-white"
-                                                : "border border-gray-200 bg-white text-gray-800"
+                                                ? "bg-[#C81E1E] text-white"
+                                                : "border border-[#E7E2DE] bg-white text-[#18181B]"
                                         }`}
                                     >
                                         <p className="whitespace-pre-line">
                                             {msg.text}
                                         </p>
                                     </div>
-                                    <span className="mt-1 text-[11px] text-gray-400">
+                                    <span className="mt-1 text-[11px] text-[#71717A]">
                                         {formatMessageTime(msg.timestamp)}
                                     </span>
                                 </div>
@@ -198,7 +210,7 @@ export default function ChatbotWidget() {
 
                         {loading && (
                             <div className="flex items-start">
-                                <div className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-500">
+                                <div className="rounded-2xl border border-[#E7E2DE] bg-white px-3.5 py-2 text-sm text-[#71717A]">
                                     Mengetik...
                                 </div>
                             </div>
@@ -208,13 +220,13 @@ export default function ChatbotWidget() {
                     </div>
 
                     {showQuickQuestions && (
-                        <div className="flex flex-wrap gap-1.5 border-t border-gray-100 bg-white px-3 py-2">
+                        <div className="flex flex-wrap gap-1.5 border-t border-[#E7E2DE] bg-white px-3.5 py-2.5">
                             {quickQuestions.map((question) => (
                                 <button
                                     key={question}
                                     type="button"
                                     onClick={() => void sendMessage(question)}
-                                    className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-left text-xs text-gray-700 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+                                    className="rounded-full border border-[#E7E2DE] bg-[#FAF9F7] px-2.5 py-1 text-left text-xs font-medium text-[#52525B] transition hover:border-[rgba(200,30,30,0.28)] hover:bg-[#FDF2F2] hover:text-[#C81E1E]"
                                 >
                                     {question}
                                 </button>
@@ -224,7 +236,7 @@ export default function ChatbotWidget() {
 
                     <form
                         onSubmit={handleSubmit}
-                        className="flex items-center gap-2 border-t border-gray-200 bg-white p-3"
+                        className="flex items-center gap-2 border-t border-[#E7E2DE] bg-white p-3"
                     >
                         <input
                             type="text"
@@ -233,12 +245,12 @@ export default function ChatbotWidget() {
                             disabled={loading}
                             placeholder="Ceritakan skill atau tanya soal kerja..."
                             aria-label="Tulis pesan untuk konsultan karier"
-                            className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none disabled:bg-gray-100"
+                            className="flex-1 rounded-xl border border-[#E7E2DE] bg-[#FAF9F7] px-3 py-2 text-sm text-[#18181B] placeholder:text-[#71717A] focus:border-[#C81E1E] focus:bg-white focus:outline-none disabled:opacity-60"
                         />
                         <button
                             type="submit"
                             disabled={loading}
-                            className="rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                            className="btn-primary px-3.5 py-2 text-sm"
                         >
                             Kirim
                         </button>
@@ -249,9 +261,18 @@ export default function ChatbotWidget() {
             <button
                 type="button"
                 onClick={() => setOpen((prev) => !prev)}
-                className="rounded-full bg-blue-600 px-4 py-3 text-sm font-medium text-white shadow-md hover:bg-blue-700"
+                className="inline-flex items-center gap-2 rounded-full border border-[#C81E1E] bg-[#C81E1E] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_10px_24px_-8px_rgba(200,30,30,0.45)] transition hover:bg-[#A31616]"
             >
-                {open ? "Tutup Chat" : "Konsultasi Karier"}
+                <span className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-[#FDF2F2]">
+                    <Image
+                        src="/images/mascot-antena.jpg"
+                        alt=""
+                        width={24}
+                        height={24}
+                        className="mascot-img h-full w-full object-cover"
+                    />
+                </span>
+                <span>{open ? "Tutup Chat" : "Konsultasi Karier"}</span>
             </button>
         </div>
     );

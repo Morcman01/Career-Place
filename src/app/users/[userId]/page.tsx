@@ -11,6 +11,7 @@ import { getCurrentUserModerationState } from "@/app/lib/auth/require-admin";
 import { isValidUuid } from "@/app/lib/validation/common";
 import { formatSalaryRange, formatShortDate } from "@/app/lib/format";
 import { getJobTypeLabel } from "@/app/lib/jobs/constants";
+import BrandLogo from "@/app/components/BrandLogo";
 import UserAvatar from "@/app/components/UserAvatar";
 import UserProfileMenu from "@/app/components/UserProfileMenu";
 import ReportButton from "@/app/components/ReportButton";
@@ -51,12 +52,12 @@ export default async function PublicUserProfilePage(props: {
 
     if (!isValidUuid(userId)) {
         return (
-            <div className="min-h-screen bg-gray-50">
-                <header className="border-b border-gray-200 bg-white">
+            <div className="min-h-screen bg-[#FAF9F7]">
+                <header className="border-b border-[#E7E2DE] bg-white">
                     <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-4">
                         <Link
                             href="/"
-                            className="text-xl font-bold text-gray-900"
+                            className="text-xl font-bold text-[#18181B]"
                         >
                             CareerPlace
                         </Link>
@@ -68,13 +69,13 @@ export default async function PublicUserProfilePage(props: {
                     </div>
                 </header>
                 <main className="mx-auto max-w-3xl px-4 py-12">
-                    <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center">
-                        <p className="text-sm text-red-700">
+                    <div className="rounded-xl border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] p-6 text-center">
+                        <p className="text-sm text-[#C81E1E]">
                             Profil pengguna tidak ditemukan.
                         </p>
                         <Link
                             href="/"
-                            className="mt-3 inline-block rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100"
+                            className="mt-3 inline-block rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-[#C81E1E] hover:bg-red-100"
                         >
                             Kembali ke Beranda
                         </Link>
@@ -112,12 +113,12 @@ export default async function PublicUserProfilePage(props: {
 
     if (!targetProfile) {
         return (
-            <div className="min-h-screen bg-gray-50">
-                <header className="border-b border-gray-200 bg-white">
+            <div className="min-h-screen bg-[#FAF9F7]">
+                <header className="border-b border-[#E7E2DE] bg-white">
                     <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-4">
                         <Link
                             href="/"
-                            className="text-xl font-bold text-gray-900"
+                            className="text-xl font-bold text-[#18181B]"
                         >
                             CareerPlace
                         </Link>
@@ -129,16 +130,16 @@ export default async function PublicUserProfilePage(props: {
                     </div>
                 </header>
                 <main className="mx-auto max-w-3xl px-4 py-12">
-                    <div className="rounded-xl border border-gray-200 bg-white p-8 text-center shadow-sm">
-                        <p className="text-base font-semibold text-gray-900">
+                    <div className="rounded-xl border border-[#E7E2DE] bg-white p-8 text-center shadow-sm">
+                        <p className="text-base font-semibold text-[#18181B]">
                             Profil tidak tersedia
                         </p>
-                        <p className="mt-1 text-sm text-gray-500">
+                        <p className="mt-1 text-sm text-[#71717A]">
                             Pengguna ini tidak ditemukan atau sedang dibatasi oleh sistem moderasi.
                         </p>
                         <Link
                             href="/"
-                            className="mt-4 inline-block rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                            className="mt-4 inline-block rounded-lg bg-[#C81E1E] px-4 py-2 text-sm font-medium text-white hover:bg-[#A31616]"
                         >
                             Kembali ke Beranda
                         </Link>
@@ -163,28 +164,14 @@ export default async function PublicUserProfilePage(props: {
             : 0;
 
     return (
-        <div className="min-h-screen bg-gray-50">
-            <header className="border-b border-gray-200 bg-white">
-                <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4">
-                    <div className="flex items-center gap-3">
-                        <Link
-                            href="/"
-                            className="text-xl font-bold text-gray-900 hover:text-blue-600"
-                        >
-                            CareerPlace
-                        </Link>
-                        <span className="text-gray-300">/</span>
-                        <span className="text-sm font-medium text-gray-600">
-                            Profil Pengguna
-                        </span>
-                    </div>
+        <div className="page-shell">
+            <header className="site-header">
+                <div className="container nav-wrap">
+                    <BrandLogo />
 
-                    <div className="flex items-center gap-3">
-                        <Link
-                            href="/"
-                            className="rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                        >
-                            Beranda
+                    <div className="header-actions">
+                        <Link href="/" className="back-link">
+                            ← Kembali ke Loker
                         </Link>
                         <UserProfileMenu
                             username={navUsername}
@@ -195,9 +182,9 @@ export default async function PublicUserProfilePage(props: {
                 </div>
             </header>
 
-            <main className="mx-auto max-w-4xl space-y-6 px-4 py-6">
+            <main className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8">
                 {/* Public Profile Identity Header */}
-                <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+                <section className="rounded-xl border border-[#E7E2DE] bg-white p-6 shadow-sm">
                     <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
                         <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
                             <UserAvatar
@@ -206,16 +193,16 @@ export default async function PublicUserProfilePage(props: {
                                 size="lg"
                             />
                             <div>
-                                <h1 className="text-2xl font-bold text-gray-900">
+                                <h1 className="text-2xl font-bold text-[#18181B]">
                                     {targetProfile.username || displayName}
                                 </h1>
                                 {targetProfile.full_name && (
-                                    <p className="mt-0.5 text-sm text-gray-500">
+                                    <p className="mt-0.5 text-sm text-[#71717A]">
                                         {targetProfile.full_name}
                                     </p>
                                 )}
                                 {targetProfile.city && (
-                                    <p className="mt-1 text-xs text-gray-400">
+                                    <p className="mt-1 text-xs text-[#71717A]">
                                         {targetProfile.city}
                                     </p>
                                 )}
@@ -226,7 +213,7 @@ export default async function PublicUserProfilePage(props: {
                             {isSelf ? (
                                 <Link
                                     href="/profile"
-                                    className="rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                                    className="rounded-lg border border-[#D6CFC9] bg-white px-3.5 py-2 text-xs font-medium text-[#52525B] hover:bg-[#FAF9F7]"
                                 >
                                     Kelola Profil Saya
                                 </Link>
@@ -246,14 +233,14 @@ export default async function PublicUserProfilePage(props: {
                 </section>
 
                 {/* Active Open Job Listings by this User */}
-                <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-                    <div className="mb-4 flex items-center justify-between border-b border-gray-100 pb-3">
-                        <h2 className="text-base font-semibold text-gray-900">
+                <section className="rounded-xl border border-[#E7E2DE] bg-white p-6 shadow-sm">
+                    <div className="mb-4 flex items-center justify-between border-b border-[#E7E2DE] pb-3">
+                        <h2 className="text-base font-semibold text-[#18181B]">
                             Lowongan Aktif ({jobs.length})
                         </h2>
                     </div>
                     {jobs.length === 0 ? (
-                        <p className="text-sm text-gray-500">
+                        <p className="text-sm text-[#71717A]">
                             Belum ada lowongan aktif dari pengguna ini.
                         </p>
                     ) : (
@@ -262,16 +249,16 @@ export default async function PublicUserProfilePage(props: {
                                 <Link
                                     key={job.id}
                                     href={`/jobs/${job.id}`}
-                                    className="rounded-lg border border-gray-200 p-4 transition hover:border-blue-400 hover:bg-blue-50/20"
+                                    className="rounded-lg border border-[#E7E2DE] p-4 transition hover:border-[#C81E1E] hover:bg-[#FDF2F2]/20"
                                 >
-                                    <p className="font-semibold text-gray-900">
+                                    <p className="font-semibold text-[#18181B]">
                                         {job.title}
                                     </p>
-                                    <p className="mt-1 text-xs text-gray-500">
+                                    <p className="mt-1 text-xs text-[#71717A]">
                                         {getJobTypeLabel(job.job_type)} •{" "}
                                         {job.city}, {job.province}
                                     </p>
-                                    <p className="mt-1.5 text-xs font-semibold text-gray-800">
+                                    <p className="mt-1.5 text-xs font-semibold text-[#18181B]">
                                         {formatSalaryRange(
                                             job.salary_min,
                                             job.salary_max,
@@ -285,13 +272,13 @@ export default async function PublicUserProfilePage(props: {
                 </section>
 
                 {/* Public Ratings & Reviews */}
-                <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
-                        <h2 className="text-base font-semibold text-gray-900">
+                <section className="rounded-xl border border-[#E7E2DE] bg-white p-6 shadow-sm">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E2DE] pb-3">
+                        <h2 className="text-base font-semibold text-[#18181B]">
                             Ulasan & Rating ({reviews.length})
                         </h2>
                         {reviews.length > 0 && (
-                            <div className="flex items-center gap-1.5 text-sm font-semibold text-gray-800">
+                            <div className="flex items-center gap-1.5 text-sm font-semibold text-[#18181B]">
                                 <StarDisplay rating={avgRating} />
                                 <span>{avgRating.toFixed(1)} / 5.0</span>
                             </div>
@@ -299,7 +286,7 @@ export default async function PublicUserProfilePage(props: {
                     </div>
 
                     {reviews.length === 0 ? (
-                        <p className="text-sm text-gray-500">
+                        <p className="text-sm text-[#71717A]">
                             Belum ada ulasan untuk pengguna ini.
                         </p>
                     ) : (
@@ -307,23 +294,23 @@ export default async function PublicUserProfilePage(props: {
                             {reviews.map((rev) => (
                                 <article
                                     key={rev.id}
-                                    className="rounded-lg border border-gray-200 p-4"
+                                    className="rounded-lg border border-[#E7E2DE] p-4"
                                 >
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <div className="flex items-center gap-2">
                                             <StarDisplay rating={rev.rating} />
-                                            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-700">
+                                            <span className="rounded-full bg-[#F4F2EE] px-2 py-0.5 text-[11px] font-medium text-[#52525B]">
                                                 {rev.reviewee_role === "worker"
                                                     ? "Sebagai Pekerja"
                                                     : "Sebagai Pemberi Kerja"}
                                             </span>
                                         </div>
-                                        <span className="text-xs text-gray-400">
+                                        <span className="text-xs text-[#71717A]">
                                             {formatShortDate(rev.created_at)}
                                         </span>
                                     </div>
                                     {rev.comment && (
-                                        <p className="mt-2 text-sm text-gray-700">
+                                        <p className="mt-2 text-sm text-[#52525B]">
                                             {rev.comment}
                                         </p>
                                     )}

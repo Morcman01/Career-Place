@@ -8,6 +8,7 @@ import {
     resolveUsername,
 } from "@/app/lib/supabase/profile";
 import { getCurrentUserModerationState } from "@/app/lib/auth/require-admin";
+import BrandLogo from "@/app/components/BrandLogo";
 import UserProfileMenu from "@/app/components/UserProfileMenu";
 import ChatRoomClient from "@/app/components/ChatRoomClient";
 
@@ -38,28 +39,14 @@ export default async function MessagesPage(props: {
         typeof searchParams.c === "string" ? searchParams.c : "";
 
     return (
-        <div className="min-h-screen bg-gray-50">
-            <header className="border-b border-gray-200 bg-white">
-                <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
-                    <div className="flex items-center gap-3">
-                        <Link
-                            href="/"
-                            className="text-xl font-bold text-gray-900 hover:text-blue-600"
-                        >
-                            CareerPlace
-                        </Link>
-                        <span className="text-gray-300">/</span>
-                        <span className="text-sm font-medium text-gray-600">
-                            Pesan
-                        </span>
-                    </div>
+        <div className="page-shell">
+            <header className="site-header">
+                <div className="container nav-wrap">
+                    <BrandLogo />
 
-                    <div className="flex items-center gap-3">
-                        <Link
-                            href="/"
-                            className="rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                        >
-                            Kembali ke Beranda
+                    <div className="header-actions">
+                        <Link href="/" className="back-link">
+                            ← Kembali ke Loker
                         </Link>
                         <UserProfileMenu
                             username={username}
@@ -70,7 +57,7 @@ export default async function MessagesPage(props: {
                 </div>
             </header>
 
-            <main className="mx-auto max-w-6xl px-4 py-6">
+            <main className="container section-stage">
                 <ChatRoomClient initialConversationId={initialConversationId} />
             </main>
         </div>

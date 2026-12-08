@@ -27,9 +27,7 @@ export default function UserAvatar({
     const showImage = Boolean(avatarUrl) && failedUrl !== avatarUrl;
 
     const sizeClasses =
-        size === "lg"
-            ? "h-20 w-20 text-2xl"
-            : "h-9 w-9 text-xs";
+        size === "lg" ? "h-20 w-20 text-2xl" : "h-9 w-9 text-xs";
 
     if (showImage && avatarUrl) {
         return (
@@ -39,7 +37,7 @@ export default function UserAvatar({
                 alt={`Foto profil ${name || "pengguna"}`}
                 referrerPolicy="no-referrer"
                 onError={() => setFailedUrl(avatarUrl)}
-                className={`${sizeClasses} shrink-0 rounded-full border border-gray-200 object-cover`}
+                className={`${sizeClasses} shrink-0 rounded-full border border-[#E7E2DE] object-cover`}
             />
         );
     }
@@ -47,7 +45,7 @@ export default function UserAvatar({
     return (
         <span
             aria-hidden="true"
-            className={`${sizeClasses} inline-flex shrink-0 items-center justify-center rounded-full border border-blue-200 bg-blue-50 font-semibold text-blue-700 select-none`}
+            className={`${sizeClasses} inline-flex shrink-0 items-center justify-center rounded-full border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] font-bold text-[#C81E1E] select-none`}
         >
             {getInitials(name)}
         </span>

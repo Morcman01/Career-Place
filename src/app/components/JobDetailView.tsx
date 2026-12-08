@@ -2,7 +2,9 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
+import BrandLogo from "@/app/components/BrandLogo";
 import UserAvatar from "@/app/components/UserAvatar";
 import UserProfileMenu from "@/app/components/UserProfileMenu";
 import ReportButton from "@/app/components/ReportButton";
@@ -12,6 +14,7 @@ import {
     formatSalaryRange,
     formatShortDate,
 } from "@/app/lib/format";
+import { formatDistanceKm } from "@/app/components/job-format";
 import { getPublicProfileDisplayName } from "@/app/lib/dashboard/types";
 import type {
     JobDetailData,
@@ -35,22 +38,26 @@ type JobDetailViewProps = {
     };
 };
 
-function getAppStatusLabel(status: string): { label: string; className: string } {
+function getAppStatusLabel(status: string): {
+    label: string;
+    className: string;
+} {
     if (status === "accepted") {
         return {
             label: "Diterima",
-            className: "bg-emerald-100 text-emerald-700",
+            className: "border border-[#D6CFC9] bg-[#FAF9F7] text-[#18181B]",
         };
     }
     if (status === "rejected") {
         return {
             label: "Ditolak",
-            className: "bg-red-100 text-red-700",
+            className:
+                "border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] text-[#C81E1E]",
         };
     }
     return {
         label: "Menunggu Konfirmasi",
-        className: "bg-amber-100 text-amber-800",
+        className: "border border-[#E7E2DE] bg-[#F4F2EE] text-[#52525B]",
     };
 }
 
@@ -68,7 +75,6 @@ export default function JobDetailView({
     const [myApplication, setMyApplication] =
         useState<MyJobApplicationSummary | null>(data?.myApplication ?? null);
 
-    // Apply form state
     const [applyMessage, setApplyMessage] = useState("");
     const [cvFile, setCvFile] = useState<File | null>(null);
     const [applying, setApplying] = useState(false);
@@ -132,7 +138,8 @@ export default function JobDetailView({
 
             if (!res.ok) {
                 setApplyError(
-                    resData.error ?? "Gagal mengirim lamaran. Silakan coba lagi."
+                    resData.error ??
+                        "Gagal mengirim lamaran. Silakan coba lagi."
                 );
                 setApplying(false);
                 return;
@@ -240,30 +247,38 @@ export default function JobDetailView({
 
     if (!data) {
         return (
-            <div className="min-h-screen bg-gray-50">
-                <header className="border-b border-gray-200 bg-white">
-                    <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-4">
-                        <Link
-                            href="/"
-                            className="text-xl font-bold text-gray-900 hover:text-blue-600"
-                        >
-                            CareerPlace
-                        </Link>
-                        <UserProfileMenu
-                            username={navUsername}
-                            avatarUrl={navAvatarUrl}
-                        />
+            <div className="page-shell">
+                <header className="site-header">
+                    <div className="container nav-wrap">
+                        <BrandLogo />
+                        <div className="header-actions">
+                            <Link href="/" className="back-link">
+                                ← Kembali ke Loker
+                            </Link>
+                            <UserProfileMenu
+                                username={navUsername}
+                                avatarUrl={navAvatarUrl}
+                            />
+                        </div>
                     </div>
                 </header>
-                <main className="mx-auto max-w-3xl px-4 py-12">
-                    <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center">
-                        <p className="text-sm font-medium text-red-700">
+                <main className="container section-stage">
+                    <div className="empty-state">
+                        <Image
+                            src="/images/mascot-antena.jpg"
+                            alt="Maskot Careerplace"
+                            width={68}
+                            height={68}
+                            className="mascot-img"
+                        />
+                        <h2 className="empty-state-error">
                             {errorMessage || "Lowongan kerja tidak ditemukan."}
+                        </h2>
+                        <p>
+                            Pastikan tautan lowongan masih aktif atau kembali ke
+                            beranda untuk mencari loker lain.
                         </p>
-                        <Link
-                            href="/"
-                            className="mt-4 inline-block rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100"
-                        >
+                        <Link href="/" className="btn-primary">
                             Kembali ke Beranda
                         </Link>
                     </div>
@@ -276,29 +291,30 @@ export default function JobDetailView({
     const employerName = getPublicProfileDisplayName(job.employer);
     const isClosed = job.status !== "open";
 
-    return (
-        <div className="min-h-screen bg-gray-50">
-            <header className="border-b border-gray-200 bg-white">
-                <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
-                    <div className="flex items-center gap-3">
-                        <Link
-                            href="/"
-                            className="text-xl font-bold text-gray-900 hover:text-blue-600"
-                        >
-                            CareerPlace
-                        </Link>
-                        <span className="text-gray-300">/</span>
-                        <span className="text-sm font-medium text-gray-600">
-                            Detail Lowongan
-                        </span>
-                    </div>
+    const kickerParts = [
+        job.category?.name ?? "Lowongan",
+        getJobTypeLabel(job.job_type),
+        isClosed ? "Tertutup" : "Terbuka",
+        job.is_urgent ? "Urgent" : null,
+    ].filter(Boolean);
 
-                    <div className="flex items-center gap-3">
-                        <Link
-                            href="/"
-                            className="rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                        >
-                            Kembali ke Beranda
+    const metaParts = [
+        `${job.city}, ${job.province}`,
+        job.distance_km !== null
+            ? `${formatDistanceKm(job.distance_km)} darimu`
+            : null,
+        `${applicantCount} pelamar`,
+    ].filter(Boolean);
+
+    return (
+        <div className="page-shell">
+            <header className="site-header">
+                <div className="container nav-wrap">
+                    <BrandLogo />
+
+                    <div className="header-actions">
+                        <Link href="/" className="back-link">
+                            ← Kembali ke Loker
                         </Link>
                         <UserProfileMenu
                             username={navUsername}
@@ -309,19 +325,19 @@ export default function JobDetailView({
                 </div>
             </header>
 
-            <main className="mx-auto max-w-6xl px-4 py-6">
+            <main className="container section-stage">
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start">
-                    {/* Left Column: Complete Job Information + Apply */}
                     <div className="space-y-6 lg:col-span-2">
                         {data.moderationStatus === "pending_review" && (
-                            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
-                                Lowongan ini sedang dalam antrean peninjauan moderator dan belum tampil di daftar publik.
+                            <div className="rounded-2xl border border-[#D6CFC9] bg-[#F4F2EE] p-4 text-xs font-medium text-[#52525B]">
+                                Lowongan ini sedang dalam antrean peninjauan
+                                moderator dan belum tampil di daftar publik.
                             </div>
                         )}
                         {data.isStaff &&
                             (data.moderationStatus === "shadowbanned" ||
                                 data.moderationStatus === "removed") && (
-                                <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">
+                                <div className="rounded-2xl border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] p-4 text-xs text-[#C81E1E]">
                                     Status moderasi (khusus staff):{" "}
                                     <strong className="uppercase">
                                         {data.moderationStatus}
@@ -329,84 +345,36 @@ export default function JobDetailView({
                                 </div>
                             )}
 
-                        <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-                            <div className="flex flex-wrap items-start justify-between gap-3">
-                                <div className="space-y-2">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <span
-                                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                                                isClosed
-                                                    ? "bg-gray-200 text-gray-800"
-                                                    : "bg-emerald-100 text-emerald-700"
-                                            }`}
-                                        >
-                                            {isClosed ? "Tertutup" : "Terbuka"}
-                                        </span>
-                                        {job.is_urgent && (
-                                            <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700">
-                                                Urgent
-                                            </span>
-                                        )}
-                                        {job.distance_km !== null && (
-                                            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                                                {job.distance_km} km darimu
-                                            </span>
-                                        )}
-                                    </div>
+                        <section className="rounded-2xl border border-[#E7E2DE] bg-white p-6 shadow-[0_2px_10px_rgba(24,24,27,0.03)] sm:p-7">
+                            <div className="flex flex-wrap items-start justify-between gap-4">
+                                <div className="min-w-0 flex-1 space-y-2">
+                                    <p className="text-xs font-bold text-[#C81E1E]">
+                                        {kickerParts.join(" · ")}
+                                    </p>
 
-                                    <h1 className="text-2xl font-bold text-gray-900">
+                                    <h1 className="font-serif text-3xl font-semibold leading-tight tracking-[-0.02em] text-[#18181B]">
                                         {job.title}
                                     </h1>
 
-                                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                                        {job.category && (
-                                            <span className="rounded-md bg-blue-50 px-2.5 py-1 font-medium text-blue-700">
-                                                {job.category.name}
-                                            </span>
-                                        )}
-                                        <span className="rounded-md bg-gray-100 px-2.5 py-1 font-medium text-gray-700">
-                                            {getJobTypeLabel(job.job_type)}
-                                        </span>
-                                        <span className="text-gray-500">
-                                            {job.city}, {job.province}
-                                        </span>
-                                    </div>
+                                    <p className="text-sm text-[#71717A]">
+                                        {metaParts.join(" · ")}
+                                    </p>
                                 </div>
 
-                                {/* Applicant Counter Pill + Report Job Button */}
-                                <div className="flex flex-col items-end gap-2">
-                                    <div className="flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700">
-                                        <svg
-                                            className="h-4 w-4"
-                                            fill="none"
-                                            viewBox="0 0 24 24"
-                                            stroke="currentColor"
-                                            strokeWidth={2}
-                                            aria-hidden="true"
-                                        >
-                                            <path
-                                                strokeLinecap="round"
-                                                strokeLinejoin="round"
-                                                d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"
-                                            />
-                                        </svg>
-                                        <span>{applicantCount} pelamar</span>
-                                    </div>
-                                    {!isOwner && (
-                                        <ReportButton
-                                            targetType="job"
-                                            targetId={job.id}
-                                            targetLabel={job.title}
-                                        />
-                                    )}
-                                </div>
+                                {!isOwner && (
+                                    <ReportButton
+                                        targetType="job"
+                                        targetId={job.id}
+                                        targetLabel={job.title}
+                                    />
+                                )}
                             </div>
 
-                            <div className="mt-5 border-t border-gray-100 pt-4">
-                                <p className="text-xs font-medium text-gray-500">
-                                    Perkiraan Gaji
+                            <div className="mt-5 border-t border-[#E7E2DE] pt-4">
+                                <p className="text-xs font-semibold text-[#71717A]">
+                                    Perkiraan Upah
                                 </p>
-                                <p className="mt-0.5 text-lg font-bold text-gray-900">
+                                <p className="mt-1 text-2xl font-extrabold tracking-[-0.02em] text-[#C81E1E]">
                                     {formatSalaryRange(
                                         job.salary_min,
                                         job.salary_max,
@@ -415,62 +383,61 @@ export default function JobDetailView({
                                 </p>
                             </div>
 
-                            {/* Structured Info Grid */}
-                            <dl className="mt-5 grid grid-cols-1 gap-4 rounded-xl bg-gray-50 p-4 text-sm sm:grid-cols-2">
+                            <dl className="mt-5 grid grid-cols-1 gap-4 rounded-xl border border-[#E7E2DE] bg-[#FAF9F7] p-4 text-sm sm:grid-cols-2">
                                 <div>
-                                    <dt className="text-xs font-medium text-gray-500">
+                                    <dt className="text-xs font-medium text-[#71717A]">
                                         Lokasi
                                     </dt>
-                                    <dd className="mt-0.5 font-medium text-gray-900">
+                                    <dd className="mt-0.5 font-semibold text-[#18181B]">
                                         {job.city}, {job.province}
                                     </dd>
                                 </div>
                                 <div>
-                                    <dt className="text-xs font-medium text-gray-500">
+                                    <dt className="text-xs font-medium text-[#71717A]">
                                         Alamat Lengkap
                                     </dt>
-                                    <dd className="mt-0.5 text-gray-900">
+                                    <dd className="mt-0.5 text-[#18181B]">
                                         {job.address || "-"}
                                     </dd>
                                 </div>
                                 <div>
-                                    <dt className="text-xs font-medium text-gray-500">
+                                    <dt className="text-xs font-medium text-[#71717A]">
                                         Pekerja Dibutuhkan
                                     </dt>
-                                    <dd className="mt-0.5 font-medium text-gray-900">
-                                        {job.workers_needed} orang
+                                    <dd className="mt-0.5 font-semibold text-[#18181B]">
+                                        Butuh {job.workers_needed} orang
                                     </dd>
                                 </div>
                                 <div>
-                                    <dt className="text-xs font-medium text-gray-500">
+                                    <dt className="text-xs font-medium text-[#71717A]">
                                         Jumlah Pelamar
                                     </dt>
-                                    <dd className="mt-0.5 font-medium text-blue-700">
+                                    <dd className="mt-0.5 font-semibold text-[#C81E1E]">
                                         {applicantCount} orang sudah melamar
                                     </dd>
                                 </div>
                                 <div>
-                                    <dt className="text-xs font-medium text-gray-500">
+                                    <dt className="text-xs font-medium text-[#71717A]">
                                         Tanggal Mulai
                                     </dt>
-                                    <dd className="mt-0.5 text-gray-900">
+                                    <dd className="mt-0.5 text-[#18181B]">
                                         {formatShortDate(job.start_date)}
                                     </dd>
                                 </div>
                                 <div>
-                                    <dt className="text-xs font-medium text-gray-500">
+                                    <dt className="text-xs font-medium text-[#71717A]">
                                         Berlaku Hingga
                                     </dt>
-                                    <dd className="mt-0.5 text-gray-900">
+                                    <dd className="mt-0.5 text-[#18181B]">
                                         {formatShortDate(job.expires_at)}
                                     </dd>
                                 </div>
                                 <div className="sm:col-span-2">
-                                    <dt className="text-xs font-medium text-gray-500">
+                                    <dt className="text-xs font-medium text-[#71717A]">
                                         Dipublikasikan
                                     </dt>
                                     <dd
-                                        className="mt-0.5 text-gray-700"
+                                        className="mt-0.5 text-[#52525B]"
                                         suppressHydrationWarning
                                     >
                                         {formatShortDate(job.created_at)} (
@@ -479,41 +446,60 @@ export default function JobDetailView({
                                 </div>
                             </dl>
 
-                            {/* Complete Description */}
-                            <div className="mt-6 border-t border-gray-100 pt-5">
-                                <h2 className="text-base font-semibold text-gray-900">
+                            <div className="mt-6 border-t border-[#E7E2DE] pt-5">
+                                <h2 className="font-serif text-lg font-semibold text-[#18181B]">
                                     Deskripsi Pekerjaan
                                 </h2>
-                                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-gray-700">
+                                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#52525B]">
                                     {job.description}
                                 </p>
                             </div>
+
+                            <div className="modal-mascot-guide mt-6 mb-0">
+                                <Image
+                                    src="/images/mascot-antena.jpg"
+                                    alt="Si Antena Careerplace"
+                                    width={54}
+                                    height={54}
+                                    className="mascot-img"
+                                />
+                                <div className="mascot-bubble">
+                                    <strong className="mascot-bubble-title">
+                                        Tips Si Antena
+                                    </strong>
+                                    <span>
+                                        {job.is_urgent
+                                            ? `Posisi ini bertanda Urgent dan butuh ${job.workers_needed} orang. Segera kirim lamaran atau sapa ${employerName} sebelum slot penuh.`
+                                            : `Lowongan ini butuh ${job.workers_needed} orang di ${job.city}. Kamu bisa melamar langsung atau tanya detail shift lewat pesan cepat di samping.`}
+                                    </span>
+                                </div>
+                            </div>
                         </section>
 
-                        {/* Apply Section */}
-                        <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-                            <h2 className="text-base font-semibold text-gray-900">
+                        <section className="rounded-2xl border border-[#E7E2DE] bg-white p-6 shadow-[0_2px_10px_rgba(24,24,27,0.03)] sm:p-7">
+                            <h2 className="font-serif text-xl font-semibold text-[#18181B]">
                                 Lamar Lowongan Ini
                             </h2>
 
                             {isOwner ? (
-                                <p className="mt-2 text-sm text-gray-600">
-                                    Ini adalah lowongan yang kamu buat. Kamu dapat melihat dan mengelola semua pelamar melalui menu{" "}
+                                <p className="mt-2 text-sm text-[#52525B]">
+                                    Ini adalah lowongan yang kamu buat. Kelola
+                                    daftar pelamar melalui tab{" "}
                                     <Link
                                         href="/"
-                                        className="font-medium text-blue-600 hover:underline"
+                                        className="font-semibold text-[#C81E1E] underline underline-offset-2 hover:text-[#A31616]"
                                     >
                                         Loker-Ku di Beranda
                                     </Link>
                                     .
                                 </p>
                             ) : myApplication ? (
-                                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+                                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7E2DE] bg-[#FAF9F7] p-4">
                                     <div>
-                                        <p className="text-sm font-semibold text-emerald-900">
+                                        <p className="text-sm font-bold text-[#18181B]">
                                             Kamu sudah melamar lowongan ini
                                         </p>
-                                        <p className="mt-0.5 text-xs text-emerald-700">
+                                        <p className="mt-0.5 text-xs text-[#71717A]">
                                             Dikirim pada{" "}
                                             {formatShortDate(
                                                 myApplication.createdAt
@@ -535,11 +521,11 @@ export default function JobDetailView({
                                     </span>
                                 </div>
                             ) : isClosed ? (
-                                <p className="mt-2 text-sm text-gray-600">
+                                <p className="mt-2 text-sm text-[#52525B]">
                                     Lowongan ini sudah berstatus{" "}
-                                    <span className="font-semibold">
+                                    <strong className="text-[#18181B]">
                                         Tertutup
-                                    </span>{" "}
+                                    </strong>{" "}
                                     dan tidak lagi menerima lamaran baru.
                                 </p>
                             ) : (
@@ -547,12 +533,10 @@ export default function JobDetailView({
                                     onSubmit={handleApplySubmit}
                                     className="mt-4 space-y-4"
                                 >
-                                    <div className="space-y-1">
-                                        <label
-                                            htmlFor="apply-message"
-                                            className="text-xs font-medium text-gray-700"
-                                        >
-                                            Catatan untuk pemberi kerja (opsional)
+                                    <div className="field-group">
+                                        <label htmlFor="apply-message">
+                                            Catatan untuk pemberi kerja
+                                            (opsional)
                                         </label>
                                         <textarea
                                             id="apply-message"
@@ -563,16 +547,14 @@ export default function JobDetailView({
                                                 setApplyMessage(e.target.value)
                                             }
                                             placeholder="Perkenalkan dirimu dan pengalaman singkat yang relevan..."
-                                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
+                                            className="field-input"
                                         />
                                     </div>
 
-                                    <div className="space-y-1">
-                                        <label
-                                            htmlFor="apply-cv"
-                                            className="text-xs font-medium text-gray-700"
-                                        >
-                                            Lampirkan CV (opsional, PDF/DOC/DOCX maks. 5 MB)
+                                    <div className="field-group">
+                                        <label htmlFor="apply-cv">
+                                            Lampirkan CV (opsional, PDF/DOC/DOCX
+                                            maks. 5 MB)
                                         </label>
                                         <input
                                             ref={cvInputRef}
@@ -584,17 +566,17 @@ export default function JobDetailView({
                                                     e.target.files?.[0] ?? null
                                                 )
                                             }
-                                            className="block w-full text-xs text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-blue-700 hover:file:bg-blue-100"
+                                            className="block w-full text-xs text-[#52525B] file:mr-3 file:rounded-lg file:border file:border-[rgba(200,30,30,0.28)] file:bg-[#FDF2F2] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#C81E1E] hover:file:bg-[#FCE8E8]"
                                         />
                                     </div>
 
                                     {applyError && (
-                                        <p className="text-xs text-red-600">
+                                        <p className="form-error" role="alert">
                                             {applyError}
                                         </p>
                                     )}
                                     {applySuccess && (
-                                        <p className="text-xs text-green-600">
+                                        <p className="form-info">
                                             {applySuccess}
                                         </p>
                                     )}
@@ -602,7 +584,7 @@ export default function JobDetailView({
                                     <button
                                         type="submit"
                                         disabled={applying}
-                                        className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                                        className="btn-primary"
                                     >
                                         {applying
                                             ? "Mengirim Lamaran..."
@@ -613,11 +595,9 @@ export default function JobDetailView({
                         </section>
                     </div>
 
-                    {/* Right Column: Employer Profile Overview + Quick Message UI */}
                     <aside className="space-y-6">
-                        {/* Employer Profile Overview */}
-                        <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-                            <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                        <section className="rounded-2xl border border-[#E7E2DE] bg-white p-5 shadow-[0_2px_10px_rgba(24,24,27,0.03)]">
+                            <h2 className="text-xs font-bold uppercase tracking-wider text-[#71717A]">
                                 Pembuat Lowongan
                             </h2>
 
@@ -628,34 +608,36 @@ export default function JobDetailView({
                                 >
                                     <UserAvatar
                                         name={employerName}
-                                        avatarUrl={job.employer?.avatar_url ?? null}
+                                        avatarUrl={
+                                            job.employer?.avatar_url ?? null
+                                        }
                                         size="lg"
                                     />
                                 </Link>
                                 <div className="min-w-0 flex-1">
                                     <Link
                                         href={`/users/${job.employer_id}`}
-                                        className="block truncate text-base font-bold text-gray-900 hover:text-blue-600"
+                                        className="block truncate text-base font-bold text-[#18181B] transition hover:text-[#C81E1E]"
                                     >
                                         {employerName}
                                     </Link>
                                     {job.employer?.username && (
-                                        <p className="truncate text-xs text-gray-500">
+                                        <p className="truncate text-xs text-[#71717A]">
                                             @{job.employer.username}
                                         </p>
                                     )}
                                     {job.employer?.city && (
-                                        <p className="mt-1 text-xs text-gray-500">
+                                        <p className="mt-1 text-xs text-[#52525B]">
                                             {job.employer.city}
                                         </p>
                                     )}
                                 </div>
                             </div>
 
-                            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
+                            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#E7E2DE] pt-3.5">
                                 <Link
                                     href={`/users/${job.employer_id}`}
-                                    className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                                    className="btn-secondary text-xs"
                                 >
                                     Lihat Profil
                                 </Link>
@@ -664,11 +646,11 @@ export default function JobDetailView({
                                         type="button"
                                         onClick={() => void handleOpenChat()}
                                         disabled={openingChat}
-                                        className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                                        className="btn-primary text-xs"
                                     >
                                         {openingChat
                                             ? "Membuka..."
-                                            : "Chat Pembuat Lowongan"}
+                                            : "Chat Pemilik"}
                                     </button>
                                 )}
                                 {!isOwner && (
@@ -685,32 +667,33 @@ export default function JobDetailView({
                             </div>
                         </section>
 
-                        <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+                        <section className="rounded-2xl border border-[#E7E2DE] bg-white p-5 shadow-[0_2px_10px_rgba(24,24,27,0.03)]">
                             <div className="flex items-center justify-between gap-2">
-                                <h2 className="text-sm font-semibold text-gray-900">
+                                <h2 className="font-serif text-base font-semibold text-[#18181B]">
                                     Kirim Pesan Cepat
                                 </h2>
                                 {chatConversationId && (
                                     <Link
                                         href={`/messages?c=${chatConversationId}`}
-                                        className="text-xs font-medium text-blue-600 hover:underline"
+                                        className="text-xs font-semibold text-[#C81E1E] underline underline-offset-2 hover:text-[#A31616]"
                                     >
                                         Buka Ruang Chat
                                     </Link>
                                 )}
                             </div>
-                            <p className="mt-1 text-xs text-gray-500">
-                                Tanya langsung ke {employerName} seputar lowongan ini.
+                            <p className="mt-1 text-xs text-[#71717A]">
+                                Tanya langsung ke {employerName} seputar
+                                lowongan ini.
                             </p>
 
                             {isOwner ? (
                                 <div className="mt-4 space-y-3">
-                                    <p className="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-3 text-xs text-gray-500">
+                                    <p className="rounded-xl border border-[#E7E2DE] bg-[#FAF9F7] p-3 text-xs text-[#52525B]">
                                         Kamu adalah pembuat lowongan ini.
                                     </p>
                                     <Link
                                         href="/messages"
-                                        className="block w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-center text-sm font-medium text-gray-700 hover:bg-gray-50"
+                                        className="btn-secondary w-full"
                                     >
                                         Lihat Pesan Masuk
                                     </Link>
@@ -718,23 +701,23 @@ export default function JobDetailView({
                             ) : (
                                 <div className="mt-4 space-y-3">
                                     {chatError && (
-                                        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                                        <p className="rounded-xl border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] px-3 py-2 text-xs font-medium text-[#C81E1E]">
                                             {chatError}
                                         </p>
                                     )}
 
                                     {sentMessages.length > 0 && (
-                                        <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-gray-100 bg-gray-50 p-3">
+                                        <div className="max-h-48 space-y-2 overflow-y-auto rounded-xl border border-[#E7E2DE] bg-[#FAF9F7] p-3">
                                             {sentMessages.map((msg) => (
                                                 <div
                                                     key={msg.id}
                                                     className="flex flex-col items-end"
                                                 >
-                                                    <div className="max-w-[90%] rounded-xl rounded-br-sm bg-blue-600 px-3 py-2 text-xs text-white shadow-sm">
+                                                    <div className="max-w-[90%] rounded-2xl rounded-br-sm bg-[#C81E1E] px-3 py-2 text-xs text-white">
                                                         {msg.text}
                                                     </div>
-                                                    <span className="mt-0.5 text-[10px] text-gray-400">
-                                                        {msg.sentAt} • Terkirim
+                                                    <span className="mt-0.5 text-[10px] text-[#71717A]">
+                                                        {msg.sentAt} · Terkirim
                                                     </span>
                                                 </div>
                                             ))}
@@ -749,9 +732,10 @@ export default function JobDetailView({
                                                     DEFAULT_QUICK_MESSAGE
                                                 )
                                             }
-                                            className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 transition hover:bg-blue-100"
+                                            className="rounded-full border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] px-3 py-1 text-xs font-semibold text-[#C81E1E] transition hover:bg-[#FCE8E8]"
                                         >
-                                            &ldquo;{DEFAULT_QUICK_MESSAGE}&rdquo;
+                                            &ldquo;{DEFAULT_QUICK_MESSAGE}
+                                            &rdquo;
                                         </button>
                                     </div>
 
@@ -769,32 +753,16 @@ export default function JobDetailView({
                                             }
                                             placeholder={DEFAULT_QUICK_MESSAGE}
                                             aria-label="Tulis pesan untuk pembuat lowongan"
-                                            className="w-full resize-none rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none disabled:bg-gray-100"
+                                            className="field-input resize-none"
                                         />
                                         <button
                                             type="submit"
                                             disabled={sendingChat}
-                                            className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                                            className="btn-primary btn-block"
                                         >
-                                            <svg
-                                                className="h-4 w-4"
-                                                fill="none"
-                                                viewBox="0 0 24 24"
-                                                stroke="currentColor"
-                                                strokeWidth={2}
-                                                aria-hidden="true"
-                                            >
-                                                <path
-                                                    strokeLinecap="round"
-                                                    strokeLinejoin="round"
-                                                    d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"
-                                                />
-                                            </svg>
-                                            <span>
-                                                {sendingChat
-                                                    ? "Mengirim..."
-                                                    : "Kirim Pesan"}
-                                            </span>
+                                            {sendingChat
+                                                ? "Mengirim..."
+                                                : "Kirim Pesan"}
                                         </button>
                                     </form>
                                 </div>
