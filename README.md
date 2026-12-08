@@ -26,7 +26,7 @@ Tugas UAS Pemrograman Berbasis Platform, TI D, UNESA, Semester 3.
 | Mark Jhonson Prasetia | Backend | [25051204154] | [Morcman01](https://github.com/Morcman01) |
 | Rahmat Arif Anwar | Frontend | [25051204156] | [rahmatfx](https://github.com/rahmatfx) |
 | Ravelino Hermanto | Backend | [25051204151] | [LinoG](https://github.com/RavelinoG) |
-| Aldi Abdurahman Nafis | Database | [25051204108] | [ISI] |()
+| Aldi Abdurahman Nafis | Database | [25051204108] | [Aldi](https://github.com/25051204108) |
 
 ## Fitur
 
