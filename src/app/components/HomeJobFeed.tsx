@@ -8,6 +8,7 @@ import JobCard from "@/app/components/JobCard";
 import WorkExperienceSection from "@/app/components/WorkExperienceSection";
 import MyJobsSection from "@/app/components/MyJobsSection";
 import UserRatingsSection from "@/app/components/UserRatingsSection";
+import ChatRoomClient from "@/app/components/ChatRoomClient";
 import JobFilterDropdown, {
     EMPTY_JOB_FILTERS,
     countActiveFilters,
@@ -22,7 +23,7 @@ import type { JobFeedResult, UserLocationSummary } from "@/app/lib/jobs/feed";
 
 const INITIAL_QUERY_KEY = "tab=terbaru";
 
-type SidebarSection = "feed" | "pengalaman" | "loker-ku" | "rating";
+type SidebarSection = "feed" | "pengalaman" | "loker-ku" | "rating" | "pesan";
 
 const SIDEBAR_ITEMS: {
     id: SidebarSection;
@@ -48,6 +49,11 @@ const SIDEBAR_ITEMS: {
         id: "rating",
         label: "Rating dan Ulasan",
         description: "Penilaian pekerja & pemberi kerja",
+    },
+    {
+        id: "pesan",
+        label: "Pesan",
+        description: "Chat pelamar & pemberi kerja",
     },
 ];
 
@@ -464,6 +470,8 @@ export default function HomeJobFeed({
                     {activeSection === "loker-ku" && <MyJobsSection />}
 
                     {activeSection === "rating" && <UserRatingsSection />}
+
+                    {activeSection === "pesan" && <ChatRoomClient embedded />}
                 </main>
             </div>
         </div>
