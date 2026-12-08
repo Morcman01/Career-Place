@@ -3,14 +3,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import Antennae from "@/app/components/Antennae";
+import BrandLogo from "@/app/components/BrandLogo";
 import {
     JOB_TYPE_OPTIONS,
     SALARY_PERIOD_OPTIONS,
     type JobCategory,
 } from "@/app/lib/jobs/constants";
-
-const inputClass =
-    "w-full rounded-lg border border-gray-300 px-3 py-2 text-gray-900";
 
 export default function CreateJobPage() {
     const router = useRouter();
@@ -207,288 +206,342 @@ export default function CreateJobPage() {
     }
 
     return (
-        <main className="flex min-h-screen items-center justify-center bg-gray-50 p-4">
-            <form
-                onSubmit={handleSubmit}
-                noValidate
-                className="w-full max-w-lg space-y-4 rounded-xl bg-white p-6 shadow"
-            >
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h1 className="text-2xl font-bold text-gray-900">
-                            Buat Lowongan Kerja
+        <div className="page-shell">
+            <header className="site-header static-header">
+                <div className="container nav-wrap">
+                    <BrandLogo />
+                    <Link href="/" className="back-link">
+                        ← Kembali ke Loker
+                    </Link>
+                </div>
+            </header>
+
+            <main className="auth-main">
+                <section
+                    className="auth-card form-card wide"
+                    aria-label="Formulir Buat Lowongan Kerja"
+                >
+                    <Antennae />
+
+                    <div className="auth-header">
+                        <h1>
+                            Buat <em>Loker</em> Baru
                         </h1>
-                        <p className="text-sm text-gray-600">
+                        <p>
                             Isi detail pekerjaan yang ingin kamu publikasikan.
                         </p>
                     </div>
-                    <Link
-                        href="/"
-                        className="text-sm text-blue-600 hover:underline"
-                    >
-                        Kembali
-                    </Link>
-                </div>
 
-                <div className="space-y-1">
-                    <label htmlFor="title" className="text-sm font-medium text-gray-700">
-                        Judul lowongan
-                    </label>
-                    <input
-                        id="title"
-                        type="text"
-                        value={title}
-                        onChange={(e) => setTitle(e.target.value)}
-                        placeholder="Contoh: Barista Paruh Waktu"
-                        className={inputClass}
-                    />
-                    {errors.title && (
-                        <p className="text-sm text-red-600">{errors.title}</p>
-                    )}
-                </div>
+                    <form className="auth-form" onSubmit={handleSubmit} noValidate>
+                        <h2 className="form-section-title">Detail Lowongan</h2>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="space-y-1">
-                        <label htmlFor="categoryId" className="text-sm font-medium text-gray-700">
-                            Kategori (opsional)
+                        <div className="field-group">
+                            <label htmlFor="title">Judul Lowongan</label>
+                            <input
+                                id="title"
+                                type="text"
+                                placeholder="Contoh: Barista Paruh Waktu"
+                                value={title}
+                                onChange={(e) => setTitle(e.target.value)}
+                                className="field-input"
+                            />
+                            {errors.title && (
+                                <p className="field-error">{errors.title}</p>
+                            )}
+                        </div>
+
+                        <div className="form-grid-2">
+                            <div className="field-group">
+                                <label htmlFor="categoryId">
+                                    Kategori (opsional)
+                                </label>
+                                <select
+                                    id="categoryId"
+                                    value={categoryId}
+                                    onChange={(e) =>
+                                        setCategoryId(e.target.value)
+                                    }
+                                    className="field-input"
+                                >
+                                    <option value="">Pilih kategori...</option>
+                                    {categories.map((cat) => (
+                                        <option key={cat.id} value={cat.id}>
+                                            {cat.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                {errors.categoryId && (
+                                    <p className="field-error">
+                                        {errors.categoryId}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="field-group">
+                                <label htmlFor="jobType">
+                                    Jenis Pekerjaan
+                                </label>
+                                <select
+                                    id="jobType"
+                                    value={jobType}
+                                    onChange={(e) => setJobType(e.target.value)}
+                                    className="field-input"
+                                >
+                                    <option value="">Pilih...</option>
+                                    {JOB_TYPE_OPTIONS.map((opt) => (
+                                        <option key={opt.value} value={opt.value}>
+                                            {opt.label}
+                                        </option>
+                                    ))}
+                                </select>
+                                {errors.jobType && (
+                                    <p className="field-error">
+                                        {errors.jobType}
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="field-group">
+                            <label htmlFor="description">
+                                Deskripsi Pekerjaan
+                            </label>
+                            <textarea
+                                id="description"
+                                rows={4}
+                                placeholder="Jelaskan tugas, syarat, dan jam kerja..."
+                                value={description}
+                                onChange={(e) => setDescription(e.target.value)}
+                                className="field-input"
+                            />
+                            {errors.description && (
+                                <p className="field-error">
+                                    {errors.description}
+                                </p>
+                            )}
+                        </div>
+
+                        <h2 className="form-section-title">
+                            Upah & Kebutuhan
+                        </h2>
+
+                        <div className="form-grid-3">
+                            <div className="field-group">
+                                <label htmlFor="salaryMin">Gaji Min (Rp)</label>
+                                <input
+                                    id="salaryMin"
+                                    type="number"
+                                    min={0}
+                                    placeholder="100000"
+                                    value={salaryMin}
+                                    onChange={(e) =>
+                                        setSalaryMin(e.target.value)
+                                    }
+                                    className="field-input"
+                                />
+                                {errors.salaryMin && (
+                                    <p className="field-error">
+                                        {errors.salaryMin}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="field-group">
+                                <label htmlFor="salaryMax">Gaji Max (Rp)</label>
+                                <input
+                                    id="salaryMax"
+                                    type="number"
+                                    min={0}
+                                    placeholder="200000"
+                                    value={salaryMax}
+                                    onChange={(e) =>
+                                        setSalaryMax(e.target.value)
+                                    }
+                                    className="field-input"
+                                />
+                                {errors.salaryMax && (
+                                    <p className="field-error">
+                                        {errors.salaryMax}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="field-group">
+                                <label htmlFor="salaryPeriod">
+                                    Periode Gaji
+                                </label>
+                                <select
+                                    id="salaryPeriod"
+                                    value={salaryPeriod}
+                                    onChange={(e) =>
+                                        setSalaryPeriod(e.target.value)
+                                    }
+                                    className="field-input"
+                                >
+                                    <option value="">Pilih...</option>
+                                    {SALARY_PERIOD_OPTIONS.map((opt) => (
+                                        <option key={opt.value} value={opt.value}>
+                                            {opt.label}
+                                        </option>
+                                    ))}
+                                </select>
+                                {errors.salaryPeriod && (
+                                    <p className="field-error">
+                                        {errors.salaryPeriod}
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="form-grid-3">
+                            <div className="field-group">
+                                <label htmlFor="workersNeeded">
+                                    Pekerja Dibutuhkan
+                                </label>
+                                <input
+                                    id="workersNeeded"
+                                    type="number"
+                                    min={1}
+                                    value={workersNeeded}
+                                    onChange={(e) =>
+                                        setWorkersNeeded(e.target.value)
+                                    }
+                                    className="field-input"
+                                />
+                                {errors.workersNeeded && (
+                                    <p className="field-error">
+                                        {errors.workersNeeded}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="field-group">
+                                <label htmlFor="startDate">
+                                    Tanggal Mulai
+                                </label>
+                                <input
+                                    id="startDate"
+                                    type="date"
+                                    value={startDate}
+                                    onChange={(e) =>
+                                        setStartDate(e.target.value)
+                                    }
+                                    className="field-input"
+                                />
+                                {errors.startDate && (
+                                    <p className="field-error">
+                                        {errors.startDate}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="field-group">
+                                <label htmlFor="expiresAt">
+                                    Berlaku Hingga
+                                </label>
+                                <input
+                                    id="expiresAt"
+                                    type="datetime-local"
+                                    value={expiresAt}
+                                    onChange={(e) =>
+                                        setExpiresAt(e.target.value)
+                                    }
+                                    className="field-input"
+                                />
+                                {errors.expiresAt && (
+                                    <p className="field-error">
+                                        {errors.expiresAt}
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+
+                        <label className="check-row">
+                            <input
+                                type="checkbox"
+                                checked={isUrgent}
+                                onChange={(e) =>
+                                    setIsUrgent(e.target.checked)
+                                }
+                            />
+                            Lowongan mendesak (Urgent)
                         </label>
-                        <select
-                            id="categoryId"
-                            value={categoryId}
-                            onChange={(e) => setCategoryId(e.target.value)}
-                            className={inputClass}
+
+                        <h2 className="form-section-title">Lokasi Kerja</h2>
+
+                        <div className="form-grid-2">
+                            <div className="field-group">
+                                <label htmlFor="province">Provinsi</label>
+                                <input
+                                    id="province"
+                                    type="text"
+                                    placeholder="Contoh: Jawa Timur"
+                                    value={province}
+                                    onChange={(e) =>
+                                        setProvince(e.target.value)
+                                    }
+                                    className="field-input"
+                                />
+                                {errors.province && (
+                                    <p className="field-error">
+                                        {errors.province}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="field-group">
+                                <label htmlFor="city">
+                                    Kota / Kabupaten
+                                </label>
+                                <input
+                                    id="city"
+                                    type="text"
+                                    placeholder="Contoh: Surabaya"
+                                    value={city}
+                                    onChange={(e) => setCity(e.target.value)}
+                                    className="field-input"
+                                />
+                                {errors.city && (
+                                    <p className="field-error">
+                                        {errors.city}
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="field-group">
+                            <label htmlFor="address">
+                                Alamat Lengkap (opsional)
+                            </label>
+                            <input
+                                id="address"
+                                type="text"
+                                placeholder="Contoh: Jl. Prawirotaman II No. 14"
+                                value={address}
+                                onChange={(e) => setAddress(e.target.value)}
+                                className="field-input"
+                            />
+                        </div>
+
+                        {formError && (
+                            <p className="form-error" role="alert">
+                                {formError}
+                            </p>
+                        )}
+                        {success && <p className="form-info">{success}</p>}
+
+                        <button
+                            type="submit"
+                            disabled={loading}
+                            className="btn-primary btn-block"
                         >
-                            <option value="">Pilih kategori...</option>
-                            {categories.map((cat) => (
-                                <option key={cat.id} value={cat.id}>
-                                    {cat.name}
-                                </option>
-                            ))}
-                        </select>
-                        {errors.categoryId && (
-                            <p className="text-sm text-red-600">{errors.categoryId}</p>
-                        )}
-                    </div>
-
-                    <div className="space-y-1">
-                        <label htmlFor="jobType" className="text-sm font-medium text-gray-700">
-                            Jenis pekerjaan
-                        </label>
-                        <select
-                            id="jobType"
-                            value={jobType}
-                            onChange={(e) => setJobType(e.target.value)}
-                            className={inputClass}
-                        >
-                            <option value="">Pilih...</option>
-                            {JOB_TYPE_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                </option>
-                            ))}
-                        </select>
-                        {errors.jobType && (
-                            <p className="text-sm text-red-600">{errors.jobType}</p>
-                        )}
-                    </div>
-                </div>
-
-                <div className="space-y-1">
-                    <label htmlFor="description" className="text-sm font-medium text-gray-700">
-                        Deskripsi pekerjaan
-                    </label>
-                    <textarea
-                        id="description"
-                        rows={4}
-                        value={description}
-                        onChange={(e) => setDescription(e.target.value)}
-                        placeholder="Jelaskan tugas, syarat, dan jam kerja..."
-                        className={inputClass}
-                    />
-                    {errors.description && (
-                        <p className="text-sm text-red-600">{errors.description}</p>
-                    )}
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div className="space-y-1">
-                        <label htmlFor="salaryMin" className="text-sm font-medium text-gray-700">
-                            Gaji min (Rp)
-                        </label>
-                        <input
-                            id="salaryMin"
-                            type="number"
-                            min={0}
-                            value={salaryMin}
-                            onChange={(e) => setSalaryMin(e.target.value)}
-                            placeholder="100000"
-                            className={inputClass}
-                        />
-                        {errors.salaryMin && (
-                            <p className="text-sm text-red-600">{errors.salaryMin}</p>
-                        )}
-                    </div>
-
-                    <div className="space-y-1">
-                        <label htmlFor="salaryMax" className="text-sm font-medium text-gray-700">
-                            Gaji max (Rp)
-                        </label>
-                        <input
-                            id="salaryMax"
-                            type="number"
-                            min={0}
-                            value={salaryMax}
-                            onChange={(e) => setSalaryMax(e.target.value)}
-                            placeholder="200000"
-                            className={inputClass}
-                        />
-                        {errors.salaryMax && (
-                            <p className="text-sm text-red-600">{errors.salaryMax}</p>
-                        )}
-                    </div>
-
-                    <div className="space-y-1">
-                        <label htmlFor="salaryPeriod" className="text-sm font-medium text-gray-700">
-                            Periode gaji
-                        </label>
-                        <select
-                            id="salaryPeriod"
-                            value={salaryPeriod}
-                            onChange={(e) => setSalaryPeriod(e.target.value)}
-                            className={inputClass}
-                        >
-                            <option value="">Pilih...</option>
-                            {SALARY_PERIOD_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                </option>
-                            ))}
-                        </select>
-                        {errors.salaryPeriod && (
-                            <p className="text-sm text-red-600">{errors.salaryPeriod}</p>
-                        )}
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="space-y-1">
-                        <label htmlFor="province" className="text-sm font-medium text-gray-700">
-                            Provinsi
-                        </label>
-                        <input
-                            id="province"
-                            type="text"
-                            value={province}
-                            onChange={(e) => setProvince(e.target.value)}
-                            className={inputClass}
-                        />
-                        {errors.province && (
-                            <p className="text-sm text-red-600">{errors.province}</p>
-                        )}
-                    </div>
-
-                    <div className="space-y-1">
-                        <label htmlFor="city" className="text-sm font-medium text-gray-700">
-                            Kota/Kabupaten
-                        </label>
-                        <input
-                            id="city"
-                            type="text"
-                            value={city}
-                            onChange={(e) => setCity(e.target.value)}
-                            className={inputClass}
-                        />
-                        {errors.city && (
-                            <p className="text-sm text-red-600">{errors.city}</p>
-                        )}
-                    </div>
-                </div>
-
-                <div className="space-y-1">
-                    <label htmlFor="address" className="text-sm font-medium text-gray-700">
-                        Alamat lengkap (opsional)
-                    </label>
-                    <input
-                        id="address"
-                        type="text"
-                        value={address}
-                        onChange={(e) => setAddress(e.target.value)}
-                        className={inputClass}
-                    />
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <div className="space-y-1">
-                        <label htmlFor="workersNeeded" className="text-sm font-medium text-gray-700">
-                            Pekerja dibutuhkan
-                        </label>
-                        <input
-                            id="workersNeeded"
-                            type="number"
-                            min={1}
-                            value={workersNeeded}
-                            onChange={(e) => setWorkersNeeded(e.target.value)}
-                            className={inputClass}
-                        />
-                        {errors.workersNeeded && (
-                            <p className="text-sm text-red-600">{errors.workersNeeded}</p>
-                        )}
-                    </div>
-
-                    <div className="space-y-1">
-                        <label htmlFor="startDate" className="text-sm font-medium text-gray-700">
-                            Tanggal mulai
-                        </label>
-                        <input
-                            id="startDate"
-                            type="date"
-                            value={startDate}
-                            onChange={(e) => setStartDate(e.target.value)}
-                            className={inputClass}
-                        />
-                        {errors.startDate && (
-                            <p className="text-sm text-red-600">{errors.startDate}</p>
-                        )}
-                    </div>
-
-                    <div className="space-y-1">
-                        <label htmlFor="expiresAt" className="text-sm font-medium text-gray-700">
-                            Berlaku hingga
-                        </label>
-                        <input
-                            id="expiresAt"
-                            type="datetime-local"
-                            value={expiresAt}
-                            onChange={(e) => setExpiresAt(e.target.value)}
-                            className={inputClass}
-                        />
-                        {errors.expiresAt && (
-                            <p className="text-sm text-red-600">{errors.expiresAt}</p>
-                        )}
-                    </div>
-                </div>
-
-                <label className="flex items-center gap-2 text-sm text-gray-700">
-                    <input
-                        type="checkbox"
-                        checked={isUrgent}
-                        onChange={(e) => setIsUrgent(e.target.checked)}
-                        className="h-4 w-4 rounded border-gray-300"
-                    />
-                    Lowongan mendesak (Urgent)
-                </label>
-
-                {formError && <p className="text-sm text-red-600">{formError}</p>}
-                {success && <p className="text-sm text-green-600">{success}</p>}
-
-                <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full rounded-lg bg-blue-600 py-2 font-medium text-white hover:bg-blue-700 disabled:opacity-60"
-                >
-                    {loading ? "Menyimpan..." : "Publikasikan Lowongan"}
-                </button>
-            </form>
-        </main>
+                            {loading
+                                ? "Menyimpan..."
+                                : "Publikasikan Lowongan"}
+                        </button>
+                    </form>
+                </section>
+            </main>
+        </div>
     );
 }
