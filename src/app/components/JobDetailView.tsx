@@ -20,7 +20,7 @@ import type {
 
 const DEFAULT_QUICK_MESSAGE = "Loker nya masih open nggak?";
 
-type PreviewChatMessage = {
+type SentChatMessage = {
     id: string;
     text: string;
     sentAt: string;
@@ -75,9 +75,12 @@ export default function JobDetailView({
     const [applyError, setApplyError] = useState("");
     const [applySuccess, setApplySuccess] = useState("");
 
-    // UI-only quick chat state
     const [quickMessage, setQuickMessage] = useState("");
-    const [sentMessages, setSentMessages] = useState<PreviewChatMessage[]>([]);
+    const [sentMessages, setSentMessages] = useState<SentChatMessage[]>([]);
+    const [chatConversationId, setChatConversationId] = useState("");
+    const [sendingChat, setSendingChat] = useState(false);
+    const [openingChat, setOpeningChat] = useState(false);
+    const [chatError, setChatError] = useState("");
 
     const navUsername =
         data?.currentUser.username ?? viewerFallback?.username ?? "Profil";
@@ -153,23 +156,86 @@ export default function JobDetailView({
         }
     }
 
-    function handleQuickMessageSubmit(ev: FormEvent<HTMLFormElement>) {
-        ev.preventDefault();
-        const textToSend = quickMessage.trim() || DEFAULT_QUICK_MESSAGE;
-        const nowTime = new Intl.DateTimeFormat("id-ID", {
-            hour: "2-digit",
-            minute: "2-digit",
-        }).format(new Date());
+    async function handleOpenChat() {
+        if (!data || openingChat) return;
+        setOpeningChat(true);
+        setChatError("");
+        try {
+            const res = await fetch("/api/chats", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ job_id: data.job.id }),
+            });
+            if (res.status === 401) {
+                router.replace("/login");
+                return;
+            }
+            const resData = await res.json().catch(() => ({}));
+            if (!res.ok || !resData.conversationId) {
+                setChatError(resData.error ?? "Gagal membuka ruang chat.");
+                setOpeningChat(false);
+                return;
+            }
+            router.push(`/messages?c=${resData.conversationId}`);
+        } catch {
+            setChatError("Terjadi kesalahan jaringan saat membuka chat.");
+            setOpeningChat(false);
+        }
+    }
 
-        setSentMessages((prev) => [
-            ...prev,
-            {
-                id: `${Date.now()}-${prev.length}`,
-                text: textToSend,
-                sentAt: nowTime,
-            },
-        ]);
-        setQuickMessage("");
+    async function handleQuickMessageSubmit(ev: FormEvent<HTMLFormElement>) {
+        ev.preventDefault();
+        if (!data || sendingChat) return;
+
+        const textToSend = quickMessage.trim() || DEFAULT_QUICK_MESSAGE;
+        setSendingChat(true);
+        setChatError("");
+
+        try {
+            const res = await fetch("/api/chats", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    job_id: data.job.id,
+                    message: textToSend,
+                }),
+            });
+
+            if (res.status === 401) {
+                router.replace("/login");
+                return;
+            }
+
+            const resData = await res.json().catch(() => ({}));
+            if (!res.ok || !resData.conversationId) {
+                setChatError(resData.error ?? "Gagal mengirim pesan.");
+                setSendingChat(false);
+                return;
+            }
+
+            const createdAt = resData.message?.createdAt
+                ? new Date(resData.message.createdAt)
+                : new Date();
+            const nowTime = new Intl.DateTimeFormat("id-ID", {
+                hour: "2-digit",
+                minute: "2-digit",
+            }).format(createdAt);
+
+            setChatConversationId(resData.conversationId);
+            setSentMessages((prev) => [
+                ...prev,
+                {
+                    id: resData.message?.id ?? `${prev.length + 1}`,
+                    text: textToSend,
+                    sentAt: nowTime,
+                },
+            ]);
+            setQuickMessage("");
+        } catch {
+            setChatError("Terjadi kesalahan jaringan saat mengirim pesan.");
+        } finally {
+            setSendingChat(false);
+        }
     }
 
     if (!data) {
@@ -594,6 +660,18 @@ export default function JobDetailView({
                                     Lihat Profil
                                 </Link>
                                 {!isOwner && (
+                                    <button
+                                        type="button"
+                                        onClick={() => void handleOpenChat()}
+                                        disabled={openingChat}
+                                        className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+                                    >
+                                        {openingChat
+                                            ? "Membuka..."
+                                            : "Chat Pembuat Lowongan"}
+                                    </button>
+                                )}
+                                {!isOwner && (
                                     <ReportButton
                                         targetType="profile"
                                         targetId={job.employer_id}
@@ -607,27 +685,44 @@ export default function JobDetailView({
                             </div>
                         </section>
 
-                        {/* Quick Send Message UI (UI-only for now) */}
                         <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
                             <div className="flex items-center justify-between gap-2">
                                 <h2 className="text-sm font-semibold text-gray-900">
                                     Kirim Pesan Cepat
                                 </h2>
-                                <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-600">
-                                    Chat UI
-                                </span>
+                                {chatConversationId && (
+                                    <Link
+                                        href={`/messages?c=${chatConversationId}`}
+                                        className="text-xs font-medium text-blue-600 hover:underline"
+                                    >
+                                        Buka Ruang Chat
+                                    </Link>
+                                )}
                             </div>
                             <p className="mt-1 text-xs text-gray-500">
                                 Tanya langsung ke {employerName} seputar lowongan ini.
                             </p>
 
                             {isOwner ? (
-                                <p className="mt-4 rounded-lg border border-dashed border-gray-200 bg-gray-50 p-3 text-xs text-gray-500">
-                                    Kamu adalah pembuat lowongan ini.
-                                </p>
+                                <div className="mt-4 space-y-3">
+                                    <p className="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-3 text-xs text-gray-500">
+                                        Kamu adalah pembuat lowongan ini.
+                                    </p>
+                                    <Link
+                                        href="/messages"
+                                        className="block w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-center text-sm font-medium text-gray-700 hover:bg-gray-50"
+                                    >
+                                        Lihat Pesan Masuk
+                                    </Link>
+                                </div>
                             ) : (
                                 <div className="mt-4 space-y-3">
-                                    {/* Sent Messages Preview */}
+                                    {chatError && (
+                                        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                                            {chatError}
+                                        </p>
+                                    )}
+
                                     {sentMessages.length > 0 && (
                                         <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-gray-100 bg-gray-50 p-3">
                                             {sentMessages.map((msg) => (
@@ -639,14 +734,13 @@ export default function JobDetailView({
                                                         {msg.text}
                                                     </div>
                                                     <span className="mt-0.5 text-[10px] text-gray-400">
-                                                        {msg.sentAt} • Pratinjau UI
+                                                        {msg.sentAt} • Terkirim
                                                     </span>
                                                 </div>
                                             ))}
                                         </div>
                                     )}
 
-                                    {/* Quick Template Chip */}
                                     <div>
                                         <button
                                             type="button"
@@ -661,25 +755,26 @@ export default function JobDetailView({
                                         </button>
                                     </div>
 
-                                    {/* Message Form */}
                                     <form
                                         onSubmit={handleQuickMessageSubmit}
                                         className="space-y-2.5"
                                     >
                                         <textarea
                                             rows={2}
-                                            maxLength={500}
+                                            maxLength={1000}
                                             value={quickMessage}
+                                            disabled={sendingChat}
                                             onChange={(e) =>
                                                 setQuickMessage(e.target.value)
                                             }
                                             placeholder={DEFAULT_QUICK_MESSAGE}
                                             aria-label="Tulis pesan untuk pembuat lowongan"
-                                            className="w-full resize-none rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none"
+                                            className="w-full resize-none rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none disabled:bg-gray-100"
                                         />
                                         <button
                                             type="submit"
-                                            className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                                            disabled={sendingChat}
+                                            className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
                                         >
                                             <svg
                                                 className="h-4 w-4"
@@ -695,13 +790,13 @@ export default function JobDetailView({
                                                     d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"
                                                 />
                                             </svg>
-                                            <span>Kirim Pesan</span>
+                                            <span>
+                                                {sendingChat
+                                                    ? "Mengirim..."
+                                                    : "Kirim Pesan"}
+                                            </span>
                                         </button>
                                     </form>
-
-                                    <p className="text-[11px] text-gray-400">
-                                        Fitur chat saat ini masih berupa pratinjau UI dan belum tersambung ke backend.
-                                    </p>
                                 </div>
                             )}
                         </section>
