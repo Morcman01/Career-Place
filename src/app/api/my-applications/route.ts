@@ -1,0 +1,93 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/app/lib/supabase/server";
+import { requireAuthenticatedUser } from "@/app/lib/supabase/auth";
+import { isUserBanned } from "@/app/lib/auth/require-admin";
+
+const VALID_STATUSES = ["pending", "accepted", "rejected", "withdrawn"];
+
+type JobSummary = {
+    id: string;
+    title: string;
+    city: string | null;
+    province: string | null;
+    status: string;
+    job_type: string | null;
+    salary_min: number | null;
+    salary_max: number | null;
+    salary_period: string | null;
+    is_urgent: boolean;
+};
+
+type ApplicationRow = {
+    id: string;
+    job_id: string;
+    status: string;
+    message: string | null;
+    created_at: string;
+    updated_at: string;
+    accepted_at: string | null;
+    job: JobSummary | JobSummary[] | null;
+};
+
+export async function GET(request: Request) {
+    const supabase = await createClient();
+    const auth = await requireAuthenticatedUser(supabase);
+    if (auth.response) return auth.response;
+
+    if (await isUserBanned(supabase, auth.user.id)) {
+        return NextResponse.json(
+            { error: "Akunmu sedang diblokir dan tidak dapat melihat lamaran." },
+            { status: 403 }
+        );
+    }
+
+    const statusFilter = new URL(request.url).searchParams.get("status");
+    if (statusFilter && !VALID_STATUSES.includes(statusFilter)) {
+        return NextResponse.json(
+            { error: "Filter status tidak valid." },
+            { status: 400 }
+        );
+    }
+
+    let query = supabase
+        .from("applications")
+        .select(
+            "id, job_id, status, message, created_at, updated_at, accepted_at, job:job_listings(id, title, city, province, status, job_type, salary_min, salary_max, salary_period, is_urgent)"
+        )
+        .eq("applicant_id", auth.user.id);
+
+    if (statusFilter) {
+        query = query.eq("status", statusFilter);
+    }
+
+    const { data, error } = await query
+        .order("created_at", { ascending: false })
+        .limit(100);
+
+    if (error) {
+        console.warn("[my-applications] GET failed:", error.message);
+        return NextResponse.json(
+            { error: "Gagal memuat daftar lamaran." },
+            { status: 500 }
+        );
+    }
+
+    const rows = (data ?? []) as unknown as ApplicationRow[];
+    const applications = rows.map((row) => {
+        // Loker yang disembunyikan moderasi bisa tidak terbaca, jadi job boleh null
+        const job = Array.isArray(row.job) ? (row.job[0] ?? null) : row.job;
+        return {
+            id: row.id,
+            jobId: row.job_id,
+            status: row.status,
+            message: row.message,
+            createdAt: row.created_at,
+            updatedAt: row.updated_at,
+            acceptedAt: row.accepted_at,
+            canWithdraw: row.status === "pending",
+            job,
+        };
+    });
+
+    return NextResponse.json({ applications });
+}
