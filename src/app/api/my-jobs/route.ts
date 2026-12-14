@@ -44,6 +44,7 @@ type RawApplicationRow = {
     created_at: string;
     updated_at: string;
     accepted_at?: string | null;
+    attempt_count: number;
 };
 
 export async function GET() {
@@ -94,7 +95,7 @@ export async function GET() {
     const appsRes = await supabase
         .from("applications")
         .select(
-            "id, job_id, applicant_id, message, status, cv_url, created_at, updated_at, accepted_at"
+            "id, job_id, applicant_id, message, status, cv_url, created_at, updated_at, accepted_at, attempt_count"
         )
         .in("job_id", jobIds)
         .order("created_at", { ascending: false })
@@ -105,7 +106,7 @@ export async function GET() {
             const fallbackRes = await supabase
                 .from("applications")
                 .select(
-                    "id, job_id, applicant_id, message, status, cv_url, created_at, updated_at"
+                    "id, job_id, applicant_id, message, status, cv_url, created_at, updated_at, attempt_count"
                 )
                 .in("job_id", jobIds)
                 .order("created_at", { ascending: false })
@@ -215,6 +216,7 @@ export async function GET() {
         const list = applicantsByJob.get(app.job_id) ?? [];
         list.push({
             applicationId: app.id,
+            attemptCount: app.attempt_count,
             applicantId: app.applicant_id,
             applicant: profileMap.get(app.applicant_id) ?? null,
             message: app.message ?? null,

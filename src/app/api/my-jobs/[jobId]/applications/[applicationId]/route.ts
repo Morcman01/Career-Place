@@ -1,167 +1,217 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/app/lib/supabase/server";
 import { requireAuthenticatedUser } from "@/app/lib/supabase/auth";
+import { isUserBanned } from "@/app/lib/auth/require-admin";
 import { isValidUuid } from "@/app/lib/validation/common";
+
+const DECISION_ERRORS: Record<
+    string,
+    { status: number; message: string }
+> = {
+    UNAUTHENTICATED: {
+        status: 401,
+        message: "Silakan login terlebih dahulu.",
+    },
+    USER_BANNED: {
+        status: 403,
+        message: "Akunmu sedang diblokir.",
+    },
+    JOB_NOT_FOUND: {
+        status: 404,
+        message: "Lowongan tidak ditemukan atau bukan milikmu.",
+    },
+    APPLICATION_NOT_FOUND: {
+        status: 404,
+        message: "Lamaran tidak ditemukan.",
+    },
+    APPLICATION_CHANGED: {
+        status: 409,
+        message:
+            "Pelamar telah memperbarui lamarannya. Muat ulang halaman terlebih dahulu.",
+    },
+    APPLICATION_WITHDRAWN: {
+        status: 409,
+        message: "Lamaran ini telah dibatalkan oleh pelamar.",
+    },
+    APPLICATION_NOT_PENDING: {
+        status: 409,
+        message: "Lamaran ini sudah diproses sebelumnya.",
+    },
+    INVALID_APPLICATION_STATUS: {
+        status: 400,
+        message: "Status lamaran tidak valid.",
+    },
+    INVALID_APPLICATION_ATTEMPT: {
+        status: 400,
+        message: "Data percobaan lamaran tidak valid.",
+    },
+    JOB_CAPACITY_REACHED: {
+        status: 409,
+        message: "Kapasitas pekerja untuk lowongan ini sudah terpenuhi.",
+    },
+};
 
 export async function PATCH(
     request: Request,
-    context: { params: Promise<{ jobId: string; applicationId: string }> }
+    context: {
+        params: Promise<{
+            jobId: string;
+            applicationId: string;
+        }>;
+    }
 ) {
+    // =================================================
+    // 1. Validasi parameter
+    // =================================================
+
     const { jobId, applicationId } = await context.params;
+
     if (!isValidUuid(jobId) || !isValidUuid(applicationId)) {
         return NextResponse.json(
-            { error: "Parameter lowongan atau lamaran tidak valid." },
+            {
+                error: "Parameter lowongan atau lamaran tidak valid.",
+            },
             { status: 400 }
         );
     }
+
+    // =================================================
+    // 2. Validasi request
+    // =================================================
 
     const body = await request.json().catch(() => null);
-    const nextStatus = typeof body?.status === "string" ? body.status : "";
-    const closeJob = body?.closeJob !== false; // default true when accepting
 
-    if (nextStatus !== "accepted" && nextStatus !== "rejected") {
+    const nextStatus = body?.status;
+    const expectedAttempt = body?.expectedAttempt;
+    const closeJob = body?.closeJob !== false;
+
+    if (
+        nextStatus !== "accepted" &&
+        nextStatus !== "rejected"
+    ) {
         return NextResponse.json(
-            { error: "Status lamaran harus 'accepted' atau 'rejected'." },
+            {
+                error: "Status lamaran harus 'accepted' atau 'rejected'.",
+                code: "INVALID_APPLICATION_STATUS",
+            },
             { status: 400 }
         );
     }
 
-    const supabase = await createClient();
-    const auth = await requireAuthenticatedUser(supabase);
-    if (auth.response) return auth.response;
-
-    // 1. Verify employer owns this job listing
-    const { data: job, error: jobError } = await supabase
-        .from("job_listings")
-        .select("id, employer_id, status, workers_needed")
-        .eq("id", jobId)
-        .eq("employer_id", auth.user.id)
-        .maybeSingle();
-
-    if (jobError) {
-        return NextResponse.json({ error: jobError.message }, { status: 500 });
-    }
-    if (!job) {
-        return NextResponse.json(
-            { error: "Lowongan tidak ditemukan atau bukan milikmu." },
-            { status: 404 }
-        );
-    }
-
-    // 2. Verify application belongs to this job
-    const { data: application, error: appReadError } = await supabase
-        .from("applications")
-        .select("id, job_id, applicant_id, status")
-        .eq("id", applicationId)
-        .eq("job_id", jobId)
-        .maybeSingle();
-
-    if (appReadError) {
-        return NextResponse.json(
-            { error: appReadError.message },
-            { status: 500 }
-        );
-    }
-    if (!application) {
-        return NextResponse.json(
-            { error: "Lamaran tidak ditemukan." },
-            { status: 404 }
-        );
-    }
-
-    const nowIso = new Date().toISOString();
-
-    // 3. Update application status (try with accepted_at first, fall back if pre-migration)
-    let updateResult = await supabase
-        .from("applications")
-        .update(
-            nextStatus === "accepted"
-                ? { status: "accepted", accepted_at: nowIso }
-                : { status: "rejected" }
-        )
-        .eq("id", applicationId)
-        .eq("job_id", jobId)
-        .select("id, status");
-
-    if (
-        updateResult.error &&
-        (updateResult.error.code === "42703" ||
-            updateResult.error.code === "PGRST204")
-    ) {
-        updateResult = await supabase
-            .from("applications")
-            .update({ status: nextStatus })
-            .eq("id", applicationId)
-            .eq("job_id", jobId)
-            .select("id, status");
-    }
-
-    if (updateResult.error) {
-        return NextResponse.json(
-            { error: updateResult.error.message },
-            { status: 500 }
-        );
-    }
-    if (!updateResult.data || updateResult.data.length === 0) {
+    if (expectedAttempt !== 1 && expectedAttempt !== 2) {
         return NextResponse.json(
             {
-                error: "Gagal memperbarui status lamaran. Pastikan migrasi RLS di Supabase sudah dijalankan.",
+                error: "Data percobaan lamaran tidak valid. Muat ulang halaman.",
+                code: "INVALID_APPLICATION_ATTEMPT",
+            },
+            { status: 400 }
+        );
+    }
+
+    if (
+        body?.closeJob !== undefined &&
+        typeof body.closeJob !== "boolean"
+    ) {
+        return NextResponse.json(
+            {
+                error: "Parameter closeJob tidak valid.",
+            },
+            { status: 400 }
+        );
+    }
+
+    // =================================================
+    // 3. Autentikasi pengguna
+    // =================================================
+
+    const supabase = await createClient();
+
+    const auth = await requireAuthenticatedUser(supabase);
+
+    if (auth.response) return auth.response;
+
+    // =================================================
+    // 4. Pemeriksaan status akun
+    // =================================================
+
+    if (await isUserBanned(supabase, auth.user.id)) {
+        return NextResponse.json(
+            {
+                error: "Akunmu sedang diblokir.",
             },
             { status: 403 }
         );
     }
 
-    let finalJobStatus = job.status;
+    // =================================================
+    // 5. Jalankan transaksi penerimaan pelamar
+    // =================================================
 
-    // 4. When accepted: record hired worker in job_hires & close job listing ("Tertutup")
-    if (nextStatus === "accepted") {
-        // Record hired worker explicitly in job_hires (non-fatal if table not migrated yet)
-        const hireRes = await supabase
-            .from("job_hires")
-            .upsert(
+    const { data, error } = await supabase.rpc(
+        "decide_job_application",
+        {
+            p_job_id: jobId,
+            p_application_id: applicationId,
+            p_expected_attempt: expectedAttempt,
+            p_next_status: nextStatus,
+            p_close_job: closeJob,
+        }
+    );
+
+    // =================================================
+    // 6. Penanganan error
+    // =================================================
+
+    if (error) {
+        const knownError =
+            error.code === "P0001"
+                ? DECISION_ERRORS[error.message]
+                : undefined;
+
+        if (knownError) {
+            return NextResponse.json(
                 {
-                    job_id: jobId,
-                    application_id: applicationId,
-                    employer_id: auth.user.id,
-                    worker_id: application.applicant_id,
-                    hired_at: nowIso,
+                    error: knownError.message,
+                    code: error.message,
                 },
-                { onConflict: "application_id" }
+                { status: knownError.status }
             );
-        if (hireRes.error && hireRes.error.code !== "42P01" && hireRes.error.code !== "PGRST205") {
-            console.warn("[my-jobs] failed to record job_hires:", hireRes.error.message);
         }
 
-        // Count accepted workers to determine whether to close the listing
-        const { count: acceptedCount } = await supabase
-            .from("applications")
-            .select("id", { count: "exact", head: true })
-            .eq("job_id", jobId)
-            .eq("status", "accepted");
-
-        const shouldClose =
-            closeJob ||
-            (typeof acceptedCount === "number" &&
-                acceptedCount >= Math.max(1, job.workers_needed));
-
-        if (shouldClose && job.status !== "closed") {
-            const { data: closedJob } = await supabase
-                .from("job_listings")
-                .update({ status: "closed" })
-                .eq("id", jobId)
-                .eq("employer_id", auth.user.id)
-                .select("status");
-
-            if (closedJob && closedJob.length > 0) {
-                finalJobStatus = closedJob[0].status;
-            }
+        if (error.code === "42501") {
+            return NextResponse.json(
+                {
+                    error: "Kamu tidak memiliki izin untuk memproses lamaran ini.",
+                },
+                { status: 403 }
+            );
         }
+
+        console.warn(
+            "[my-jobs] application decision failed:",
+            error.message
+        );
+
+        return NextResponse.json(
+            {
+                error: "Gagal memproses lamaran. Periksa kembali status lamaran.",
+            },
+            { status: 500 }
+        );
     }
 
-    return NextResponse.json({
-        ok: true,
-        applicationStatus: nextStatus,
-        jobStatus: finalJobStatus,
-        acceptedAt: nextStatus === "accepted" ? nowIso : null,
-    });
+    // =================================================
+    // 7. Respons transaksi
+    // =================================================
+
+    if (!data || data.ok !== true) {
+        return NextResponse.json(
+            {
+                error: "Respons database tidak valid. Muat ulang halaman.",
+            },
+            { status: 500 }
+        );
+    }
+
+    return NextResponse.json(data, { status: 200 });
 }

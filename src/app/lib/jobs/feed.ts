@@ -67,7 +67,8 @@ export async function fetchJobApplicationCounts(
     const fallbackRes = await supabase
         .from("applications")
         .select("job_id")
-        .in("job_id", jobIds);
+        .in("job_id", jobIds)
+        .neq("status", "withdrawn");
 
     if (!fallbackRes.error && Array.isArray(fallbackRes.data)) {
         for (const row of fallbackRes.data as { job_id: string }[]) {

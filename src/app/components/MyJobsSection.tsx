@@ -41,15 +41,31 @@ function getAppStatusBadge(status: string) {
             className: "bg-emerald-100 text-emerald-700",
         };
     }
+
     if (status === "rejected") {
         return {
             label: "Ditolak",
             className: "bg-red-100 text-[#C81E1E]",
         };
     }
+
+    if (status === "withdrawn") {
+        return {
+            label: "Dibatalkan",
+            className: "bg-gray-200 text-[#52525B]",
+        };
+    }
+
+    if (status === "pending") {
+        return {
+            label: "Menunggu",
+            className: "bg-amber-100 text-amber-800",
+        };
+    }
+
     return {
-        label: "Menunggu",
-        className: "bg-amber-100 text-amber-800",
+        label: status,
+        className: "bg-gray-100 text-[#52525B]",
     };
 }
 
@@ -132,10 +148,11 @@ export default function MyJobsSection() {
     }
 
     async function handleApplicationDecision(
-        jobId: string,
-        applicationId: string,
-        status: "accepted" | "rejected",
-        closeJob = true
+    jobId: string,
+    applicationId: string,
+    status: "accepted" | "rejected",
+    expectedAttempt: number,
+    closeJob = true
     ) {
         setActionError("");
         setBusyKey(`app:${applicationId}`);
@@ -145,7 +162,11 @@ export default function MyJobsSection() {
                 {
                     method: "PATCH",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ status, closeJob }),
+                    body: JSON.stringify({
+                        status,
+                        closeJob,
+                        expectedAttempt,
+                    }),
                 }
             );
             if (res.status === 401) {
@@ -154,7 +175,14 @@ export default function MyJobsSection() {
             }
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-                setActionError(data.error ?? "Gagal memperbarui lamaran.");
+                setActionError(
+                    data.error ?? "Gagal memperbarui lamaran."
+                );
+
+                if (res.status === 409) {
+                    setReloadCounter((prev) => prev + 1);
+                }
+
                 setBusyKey(null);
                 return;
             }
@@ -495,6 +523,7 @@ export default function MyJobsSection() {
                                                                                     job.id,
                                                                                     app.applicationId,
                                                                                     "accepted",
+                                                                                    app.attemptCount,
                                                                                     true
                                                                                 )
                                                                             }
@@ -515,6 +544,7 @@ export default function MyJobsSection() {
                                                                                         job.id,
                                                                                         app.applicationId,
                                                                                         "accepted",
+                                                                                        app.attemptCount,
                                                                                         false
                                                                                     )
                                                                                 }
@@ -533,6 +563,7 @@ export default function MyJobsSection() {
                                                                                     job.id,
                                                                                     app.applicationId,
                                                                                     "rejected",
+                                                                                    app.attemptCount,
                                                                                     false
                                                                                 )
                                                                             }

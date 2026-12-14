@@ -48,6 +48,7 @@ export type WorkExperienceResponse = {
 };
 
 export type MyJobApplicantItem = {
+    attemptCount: number;
     applicationId: string;
     applicantId: string;
     applicant: PublicProfileSummary | null;

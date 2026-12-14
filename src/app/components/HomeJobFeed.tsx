@@ -17,6 +17,7 @@ import UserProfileMenu from "@/app/components/UserProfileMenu";
 import JobCard from "@/app/components/JobCard";
 import WorkExperienceSection from "@/app/components/WorkExperienceSection";
 import MyJobsSection from "@/app/components/MyJobsSection";
+import MyApplicationsSection from "@/app/components/MyApplicationsSection";
 import UserRatingsSection from "@/app/components/UserRatingsSection";
 import ChatRoomClient from "@/app/components/ChatRoomClient";
 import JobFilterDropdown, {
@@ -95,13 +96,20 @@ function persistSavedIds(ids: string[]) {
     for (const notify of savedIdsSubscribers) notify();
 }
 
-type WorkspaceSection = "feed" | "pengalaman" | "loker-ku" | "rating" | "pesan";
+type WorkspaceSection =
+    | "feed"
+    | "lamaran"
+    | "pengalaman"
+    | "loker-ku"
+    | "rating"
+    | "pesan";
 
 const WORKSPACE_ITEMS: {
     id: WorkspaceSection;
     label: string;
 }[] = [
     { id: "feed", label: "Lowongan Kerja" },
+    { id: "lamaran", label: "Lamaran Saya" },
     { id: "pengalaman", label: "Pengalaman Kerja-Ku" },
     { id: "loker-ku", label: "Loker-Ku" },
     { id: "rating", label: "Rating & Ulasan" },
@@ -780,6 +788,12 @@ export default function HomeJobFeed({
                             </Link>
                         </section>
                     </>
+                )}
+
+                {activeSection === "lamaran" && (
+                    <div className="section-stage">
+                        <MyApplicationsSection />
+                    </div>
                 )}
 
                 {activeSection === "pengalaman" && (
