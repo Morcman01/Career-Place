@@ -28,6 +28,7 @@ export type MyJobApplicationSummary = {
     id: string;
     status: string;
     createdAt: string;
+    attemptCount: number;
 };
 
 export type JobDetailData = {
@@ -35,6 +36,7 @@ export type JobDetailData = {
     isOwner: boolean;
     isStaff: boolean;
     moderationStatus: string;
+    canAcceptApplications: boolean;
     myApplication: MyJobApplicationSummary | null;
     currentUser: {
         username: string;
@@ -72,7 +74,7 @@ export async function getJobListingDetail(
             fetchJobApplicationCounts(supabase, [jobId]),
             supabase
                 .from("applications")
-                .select("id, status, created_at")
+                .select("id, status, created_at, attempt_count")
                 .eq("job_id", jobId)
                 .eq("applicant_id", user.id)
                 .maybeSingle(),
@@ -95,6 +97,19 @@ export async function getJobListingDetail(
             ok: false,
             notFound: false,
             error: "Gagal memuat detail lowongan kerja.",
+        };
+    }
+
+        if (myAppRes.error) {
+        console.warn(
+            "[jobs/detail] application lookup failed:",
+            myAppRes.error.message
+        );
+
+        return {
+            ok: false,
+            notFound: false,
+            error: "Gagal memeriksa riwayat lamaran. Silakan muat ulang halaman.",
         };
     }
 
@@ -171,13 +186,22 @@ export async function getJobListingDetail(
     };
 
     const myApplication: MyJobApplicationSummary | null =
-        !myAppRes.error && myAppRes.data
+        myAppRes.data
             ? {
-                  id: myAppRes.data.id,
-                  status: myAppRes.data.status,
-                  createdAt: myAppRes.data.created_at,
-              }
+                id: myAppRes.data.id,
+                status: myAppRes.data.status,
+                createdAt: myAppRes.data.created_at,
+                attemptCount: myAppRes.data.attempt_count,
+            }
             : null;
+
+    const canAcceptApplications =
+        rawJob.status === "open" &&
+        moderationStatus === "active" &&
+        (
+            rawJob.expires_at === null ||
+            Date.parse(rawJob.expires_at) > Date.now()
+        );
 
     return {
         ok: true,
@@ -186,6 +210,7 @@ export async function getJobListingDetail(
             isOwner,
             isStaff,
             moderationStatus,
+            canAcceptApplications,
             myApplication,
             currentUser: {
                 username: resolveUsername(

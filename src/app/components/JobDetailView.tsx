@@ -1,6 +1,11 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import {
+    useRef,
+    useState,
+    useTransition,
+    type FormEvent,
+} from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -16,10 +21,7 @@ import {
 } from "@/app/lib/format";
 import { formatDistanceKm } from "@/app/components/job-format";
 import { getPublicProfileDisplayName } from "@/app/lib/dashboard/types";
-import type {
-    JobDetailData,
-    MyJobApplicationSummary,
-} from "@/app/lib/jobs/detail";
+import type { JobDetailData } from "@/app/lib/jobs/detail";
 
 const DEFAULT_QUICK_MESSAGE = "Loker nya masih open nggak?";
 
@@ -45,9 +47,10 @@ function getAppStatusLabel(status: string): {
     if (status === "accepted") {
         return {
             label: "Diterima",
-            className: "border border-[#D6CFC9] bg-[#FAF9F7] text-[#18181B]",
+            className: "border border-emerald-200 bg-emerald-50 text-emerald-700",
         };
     }
+
     if (status === "rejected") {
         return {
             label: "Ditolak",
@@ -55,9 +58,19 @@ function getAppStatusLabel(status: string): {
                 "border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] text-[#C81E1E]",
         };
     }
+
+    if (status === "withdrawn") {
+        return {
+            label: "Dibatalkan",
+            className:
+                "border border-gray-200 bg-gray-100 text-gray-600",
+        };
+    }
+
     return {
         label: "Menunggu Konfirmasi",
-        className: "border border-[#E7E2DE] bg-[#F4F2EE] text-[#52525B]",
+        className:
+            "border border-[#E7E2DE] bg-[#F4F2EE] text-[#52525B]",
     };
 }
 
@@ -69,11 +82,21 @@ export default function JobDetailView({
     const router = useRouter();
     const cvInputRef = useRef<HTMLInputElement>(null);
 
-    const [applicantCount, setApplicantCount] = useState(
-        data?.job.applicant_count ?? 0
-    );
-    const [myApplication, setMyApplication] =
-        useState<MyJobApplicationSummary | null>(data?.myApplication ?? null);
+const [refreshing, startRefresh] = useTransition();
+
+const applicantCount = data?.job.applicant_count ?? 0;
+const myApplication = data?.myApplication ?? null;
+
+const isReapply =
+    myApplication?.status === "withdrawn" &&
+    myApplication.attemptCount === 1;
+
+const canApply = Boolean(
+    data &&
+    !data.isOwner &&
+    data.canAcceptApplications &&
+    (!myApplication || isReapply)
+);
 
     const [applyMessage, setApplyMessage] = useState("");
     const [cvFile, setCvFile] = useState<File | null>(null);
@@ -93,29 +116,50 @@ export default function JobDetailView({
     const navAvatarUrl =
         data?.currentUser.avatarUrl ?? viewerFallback?.avatarUrl ?? null;
 
-    async function handleApplySubmit(ev: FormEvent<HTMLFormElement>) {
+    async function handleApplySubmit(
+        ev: FormEvent<HTMLFormElement>
+    ) {
         ev.preventDefault();
-        if (!data || applying) return;
+
+        if (!data || applying || refreshing || !canApply) {
+            return;
+        }
 
         setApplyError("");
         setApplySuccess("");
 
         if (applyMessage.trim().length > 1000) {
-            setApplyError("Catatan lamaran maksimal 1000 karakter.");
+            setApplyError(
+                "Catatan lamaran maksimal 1000 karakter."
+            );
             return;
         }
+
         if (cvFile && cvFile.size > 5 * 1024 * 1024) {
             setApplyError("Ukuran file CV maksimal 5 MB.");
             return;
         }
 
         setApplying(true);
+
         try {
             const formData = new FormData();
+
             formData.append("job_id", data.job.id);
+
+            // Bedakan lamaran pertama dan lamaran ulang
+            formData.append(
+                "reapply",
+                isReapply ? "true" : "false"
+            );
+
             if (applyMessage.trim()) {
-                formData.append("message", applyMessage.trim());
+                formData.append(
+                    "message",
+                    applyMessage.trim()
+                );
             }
+
             if (cvFile) {
                 formData.append("cv", cvFile);
             }
@@ -131,7 +175,11 @@ export default function JobDetailView({
             }
 
             const resData = await res.json().catch(() => ({}));
-            if (res.status === 403 && resData.code === "PROFILE_INCOMPLETE") {
+
+            if (
+                res.status === 403 &&
+                resData.code === "PROFILE_INCOMPLETE"
+            ) {
                 router.push("/onboarding");
                 return;
             }
@@ -141,24 +189,42 @@ export default function JobDetailView({
                     resData.error ??
                         "Gagal mengirim lamaran. Silakan coba lagi."
                 );
-                setApplying(false);
+
+                if (res.status === 409) {
+                    startRefresh(() => {
+                        router.refresh();
+                    });
+                }
+
                 return;
             }
 
-            setMyApplication({
-                id: "submitted",
-                status: "pending",
-                createdAt: new Date().toISOString(),
-            });
-            setApplicantCount((prev) => prev + 1);
             setApplyMessage("");
             setCvFile(null);
-            if (cvInputRef.current) cvInputRef.current.value = "";
-            setApplySuccess("Lamaran berhasil dikirim!");
-            setApplying(false);
-            router.refresh();
+
+            if (cvInputRef.current) {
+                cvInputRef.current.value = "";
+            }
+
+            setApplySuccess(
+                isReapply
+                    ? "Lamaran kembali berhasil dikirim! Ini adalah kesempatan melamar terakhirmu."
+                    : "Lamaran berhasil dikirim!"
+            );
+
+            // Muat ulang data aktual dari database
+            startRefresh(() => {
+                router.refresh();
+            });
         } catch {
-            setApplyError("Terjadi kesalahan jaringan. Silakan coba lagi.");
+            setApplyError(
+                "Terjadi kesalahan jaringan. Periksa kembali status lamaranmu."
+            );
+
+            startRefresh(() => {
+                router.refresh();
+            });
+        } finally {
             setApplying(false);
         }
     }
@@ -481,6 +547,18 @@ export default function JobDetailView({
                                 Lamar Lowongan Ini
                             </h2>
 
+                                                                {applyError && (
+                                        <p className="form-error" role="alert">
+                                            {applyError}
+                                        </p>
+                                    )}
+                                    {applySuccess && (
+                                        <p className="form-info">
+                                            {applySuccess}
+                                        </p>
+                                    )}
+
+
                             {isOwner ? (
                                 <p className="mt-2 text-sm text-[#52525B]">
                                     Ini adalah lowongan yang kamu buat. Kelola
@@ -493,46 +571,95 @@ export default function JobDetailView({
                                     </Link>
                                     .
                                 </p>
-                            ) : myApplication ? (
-                                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7E2DE] bg-[#FAF9F7] p-4">
-                                    <div>
-                                        <p className="text-sm font-bold text-[#18181B]">
-                                            Kamu sudah melamar lowongan ini
-                                        </p>
-                                        <p className="mt-0.5 text-xs text-[#71717A]">
-                                            Dikirim pada{" "}
-                                            {formatShortDate(
-                                                myApplication.createdAt
+                            ) : myApplication && !isReapply ? (
+                                    <div className="mt-4 space-y-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7E2DE] bg-[#FAF9F7] p-4">
+                                            <div>
+                                                <p className="text-sm font-bold text-[#18181B]">
+                                                    {myApplication.status === "withdrawn"
+                                                        ? "Kesempatan melamar telah habis"
+                                                        : "Kamu sudah melamar lowongan ini"}
+                                                </p>
+
+                                                <p className="mt-0.5 text-xs text-[#71717A]">
+                                                    Melamar pertama kali pada{" "}
+                                                    {formatShortDate(
+                                                        myApplication.createdAt
+                                                    )}
+                                                </p>
+
+                                                <p className="mt-1 text-xs text-[#71717A]">
+                                                    Percobaan melamar:{" "}
+                                                    {myApplication.attemptCount}/2
+                                                </p>
+                                            </div>
+
+                                            <span
+                                                className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                                                    getAppStatusLabel(
+                                                        myApplication.status
+                                                    ).className
+                                                }`}
+                                            >
+                                                {
+                                                    getAppStatusLabel(
+                                                        myApplication.status
+                                                    ).label
+                                                }
+                                            </span>
+                                        </div>
+
+                                        {myApplication.status === "pending" &&
+                                            myApplication.attemptCount === 2 && (
+                                                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                                                    Ini adalah kesempatan melamar terakhir.
+                                                    Jika dibatalkan, kamu tidak dapat
+                                                    melamar lowongan ini lagi.
+                                                </div>
                                             )}
-                                        </p>
+
+                                        {myApplication.status === "withdrawn" &&
+                                            myApplication.attemptCount >= 2 && (
+                                                <div className="rounded-lg border border-red-200 bg-[#FDF2F2] p-3 text-xs text-[#C81E1E]">
+                                                    Kamu telah menggunakan kedua kesempatan
+                                                    melamar lowongan ini. Kamu tidak dapat
+                                                    melamar kembali.
+                                                </div>
+                                            )}
                                     </div>
-                                    <span
-                                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                                            getAppStatusLabel(
-                                                myApplication.status
-                                            ).className
-                                        }`}
-                                    >
-                                        {
-                                            getAppStatusLabel(
-                                                myApplication.status
-                                            ).label
-                                        }
-                                    </span>
-                                </div>
-                            ) : isClosed ? (
-                                <p className="mt-2 text-sm text-[#52525B]">
-                                    Lowongan ini sudah berstatus{" "}
-                                    <strong className="text-[#18181B]">
-                                        Tertutup
-                                    </strong>{" "}
-                                    dan tidak lagi menerima lamaran baru.
-                                </p>
-                            ) : (
+                                ) : !data.canAcceptApplications ? (
+                                    <p className="mt-2 text-sm text-[#52525B]">
+                                        {isReapply
+                                            ? "Lamaran sebelumnya telah dibatalkan, tetapi lowongan ini sedang tidak tersedia untuk dilamar kembali."
+                                            : "Lowongan ini sedang tidak menerima lamaran baru."}
+                                    </p>
+                                ) : (
                                 <form
                                     onSubmit={handleApplySubmit}
                                     className="mt-4 space-y-4"
                                 >
+
+                                    {isReapply && (
+                                        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                                            <p className="text-sm font-semibold text-amber-800">
+                                                Kesempatan Melamar Terakhir
+                                            </p>
+
+                                            <p className="mt-1 text-xs leading-relaxed text-amber-700">
+                                                Kamu sebelumnya telah membatalkan lamaran
+                                                untuk lowongan ini. Kamu masih mempunyai
+                                                satu kesempatan melamar kembali.
+                                                Jika lamaran berikutnya dibatalkan,
+                                                kamu tidak dapat melamar lowongan ini lagi.
+                                            </p>
+
+                                            <p className="mt-2 text-xs text-amber-700">
+                                                Catatan dan CV yang baru akan menggantikan
+                                                data lamaran sebelumnya.
+                                            </p>
+                                        </div>
+                                    )}
+
                                     <div className="field-group">
                                         <label htmlFor="apply-message">
                                             Catatan untuk pemberi kerja
@@ -570,24 +697,15 @@ export default function JobDetailView({
                                         />
                                     </div>
 
-                                    {applyError && (
-                                        <p className="form-error" role="alert">
-                                            {applyError}
-                                        </p>
-                                    )}
-                                    {applySuccess && (
-                                        <p className="form-info">
-                                            {applySuccess}
-                                        </p>
-                                    )}
-
                                     <button
                                         type="submit"
-                                        disabled={applying}
+                                        disabled={applying || refreshing || !canApply}
                                         className="btn-primary"
                                     >
-                                        {applying
-                                            ? "Mengirim Lamaran..."
+                                        {applying || refreshing
+                                            ? "Memproses Lamaran..."
+                                            : isReapply
+                                            ? "Lamar Kembali"
                                             : "Kirim Lamaran"}
                                     </button>
                                 </form>
