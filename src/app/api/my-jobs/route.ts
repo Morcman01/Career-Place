@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/app/lib/supabase/server";
 import { requireAuthenticatedUser } from "@/app/lib/supabase/auth";
-import { isUserBanned } from "@/app/lib/auth/require-admin";
+import { getAccountAccessFailure } from "@/app/lib/auth/require-admin";
 import { getJobCategories } from "@/app/lib/jobs/categories";
 import type { JobCategory } from "@/app/lib/jobs/constants";
 import type {
@@ -11,7 +11,7 @@ import type {
 } from "@/app/lib/dashboard/types";
 
 const CV_UPLOADS_BUCKET = "cv-uploads";
-const SIGNED_URL_EXPIRES_IN = 60 * 60;
+const SIGNED_URL_EXPIRES_IN = 5 * 60; // 5 minutes
 
 type RawJobRow = {
     id: string;
@@ -52,7 +52,19 @@ export async function GET() {
     const auth = await requireAuthenticatedUser(supabase);
     if (auth.response) return auth.response;
 
-    if (await isUserBanned(supabase, auth.user.id)) {
+    const accountFailure = await getAccountAccessFailure(supabase, auth.user.id);
+
+    if (accountFailure?.status === 503) {
+        return NextResponse.json(
+            {
+                error: accountFailure.error,
+                code: "ACCOUNT_STATUS_UNAVAILABLE",
+            },
+            { status: 503 }
+        );
+    }
+
+    if (accountFailure) {
         return NextResponse.json(
             { error: "Akunmu sedang diblokir." },
             { status: 403 }

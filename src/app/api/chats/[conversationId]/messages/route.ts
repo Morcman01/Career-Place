@@ -1,6 +1,8 @@
+
 import { NextResponse } from "next/server";
 import { createClient } from "@/app/lib/supabase/server";
 import { getAuthenticatedUser } from "@/app/lib/supabase/auth";
+import { getAccountAccessFailure } from "@/app/lib/auth/require-admin";
 import { isValidUuid } from "@/app/lib/validation/common";
 import type { PublicProfileSummary } from "@/app/lib/dashboard/types";
 import type {
@@ -25,6 +27,7 @@ export async function GET(
     context: { params: Promise<{ conversationId: string }> }
 ) {
     const { conversationId } = await context.params;
+
     if (!isValidUuid(conversationId)) {
         return NextResponse.json(
             { error: "Percakapan tidak valid." },
@@ -39,6 +42,29 @@ export async function GET(
         return NextResponse.json(
             { error: "Kamu harus login terlebih dahulu." },
             { status: 401 }
+        );
+    }
+
+    // Prevent banned users from accessing chat.
+    const accountFailure = await getAccountAccessFailure(supabase, user.id);
+
+    if (accountFailure?.status === 503) {
+        return NextResponse.json(
+            {
+                error: accountFailure.error,
+                code: "ACCOUNT_STATUS_UNAVAILABLE",
+            },
+            { status: 503 }
+        );
+    }
+
+    if (accountFailure) {
+        return NextResponse.json(
+            {
+                error: "Akunmu sedang diblokir dan tidak dapat menggunakan fitur chat.",
+                code: "USER_BANNED",
+            },
+            { status: 403 }
         );
     }
 
@@ -57,6 +83,7 @@ export async function GET(
 
     const isEmployer = conversation.employer_id === user.id;
     const isApplicant = conversation.applicant_id === user.id;
+
     if (!isEmployer && !isApplicant) {
         return NextResponse.json(
             { error: "Kamu tidak memiliki akses ke percakapan ini." },
@@ -74,14 +101,18 @@ export async function GET(
             .select("id, title, status")
             .eq("id", conversation.job_id)
             .maybeSingle(),
+
         supabase
-            .from("profiles")
+            .from("public_profiles")
             .select("id, username, full_name, avatar_url, city")
             .eq("id", otherUserId)
             .maybeSingle(),
+
         supabase
             .from("chat_messages")
-            .select("id, conversation_id, sender_id, content, is_read, created_at")
+            .select(
+                "id, conversation_id, sender_id, content, is_read, created_at"
+            )
             .eq("conversation_id", conversation.id)
             .order("created_at", { ascending: true }),
     ]);
@@ -93,18 +124,43 @@ export async function GET(
         );
     }
 
-    await supabase
+    // Mark incoming unread messages as read.
+    const {
+        data: markedMessages,
+        error: markReadError,
+    } = await supabase
         .from("chat_messages")
         .update({ is_read: true })
         .eq("conversation_id", conversation.id)
         .neq("sender_id", user.id)
-        .eq("is_read", false);
+        .eq("is_read", false)
+        .select("id");
+
+    if (markReadError) {
+        console.warn(
+            "[chats] Failed to mark messages as read:",
+            markReadError.code,
+            markReadError.message
+        );
+
+        return NextResponse.json(
+            {
+                error: "Gagal memperbarui status pesan.",
+            },
+            { status: 500 }
+        );
+    }
+
+    const markedMessageIds = new Set(
+        (markedMessages ?? []).map((message) => message.id)
+    );
 
     const detail: ChatConversationDetail = {
         id: conversation.id,
         jobId: conversation.job_id,
         job: (jobRes.data as ChatJobSummary | null) ?? null,
-        otherUser: (otherUserRes.data as PublicProfileSummary | null) ?? null,
+        otherUser:
+            (otherUserRes.data as PublicProfileSummary | null) ?? null,
         role: isEmployer ? "employer" : "applicant",
         currentUserId: user.id,
     };
@@ -116,7 +172,8 @@ export async function GET(
         conversationId: row.conversation_id,
         senderId: row.sender_id,
         content: row.content,
-        isRead: row.sender_id !== user.id ? true : row.is_read,
+        isRead:
+            row.is_read || markedMessageIds.has(row.id),
         createdAt: row.created_at,
     }));
 
@@ -131,6 +188,7 @@ export async function POST(
     context: { params: Promise<{ conversationId: string }> }
 ) {
     const { conversationId } = await context.params;
+
     if (!isValidUuid(conversationId)) {
         return NextResponse.json(
             { error: "Percakapan tidak valid." },
@@ -148,7 +206,31 @@ export async function POST(
         );
     }
 
+    // Prevent banned users from sending messages.
+    const accountFailure = await getAccountAccessFailure(supabase, user.id);
+
+    if (accountFailure?.status === 503) {
+        return NextResponse.json(
+            {
+                error: accountFailure.error,
+                code: "ACCOUNT_STATUS_UNAVAILABLE",
+            },
+            { status: 503 }
+        );
+    }
+
+    if (accountFailure) {
+        return NextResponse.json(
+            {
+                error: "Akunmu sedang diblokir dan tidak dapat menggunakan fitur chat.",
+                code: "USER_BANNED",
+            },
+            { status: 403 }
+        );
+    }
+
     const body = await request.json().catch(() => null);
+
     if (!body || typeof body !== "object") {
         return NextResponse.json(
             { error: "Format pesan tidak valid." },
@@ -156,16 +238,23 @@ export async function POST(
         );
     }
 
-    const content = typeof body.content === "string" ? body.content.trim() : "";
+    const content =
+        typeof body.content === "string"
+            ? body.content.trim()
+            : "";
+
     if (!content) {
         return NextResponse.json(
             { error: "Pesan tidak boleh kosong." },
             { status: 400 }
         );
     }
+
     if (content.length > MAX_MESSAGE_LENGTH) {
         return NextResponse.json(
-            { error: `Pesan maksimal ${MAX_MESSAGE_LENGTH} karakter.` },
+            {
+                error: `Pesan maksimal ${MAX_MESSAGE_LENGTH} karakter.`,
+            },
             { status: 400 }
         );
     }
@@ -200,7 +289,9 @@ export async function POST(
             sender_id: user.id,
             content,
         })
-        .select("id, conversation_id, sender_id, content, is_read, created_at")
+        .select(
+            "id, conversation_id, sender_id, content, is_read, created_at"
+        )
         .single();
 
     if (insertError || !inserted) {
@@ -219,5 +310,8 @@ export async function POST(
         createdAt: inserted.created_at,
     };
 
-    return NextResponse.json({ message }, { status: 201 });
+    return NextResponse.json(
+        { message },
+        { status: 201 }
+    );
 }

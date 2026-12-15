@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuthenticatedUser } from "@/app/lib/supabase/auth";
 import { checkUserProfileCompleted } from "@/app/lib/supabase/profile";
-import { isUserBanned } from "@/app/lib/auth/require-admin";
+import { getAccountAccessFailure } from "@/app/lib/auth/require-admin";
 
 function redirectTo(
     request: NextRequest,
@@ -52,12 +52,21 @@ export async function proxy(request: NextRequest) {
     const isBannedPage = pathname.startsWith("/banned");
 
     if (!user) {
-        if (transientError) return response;
+        if (transientError) return new Response("Layanan autentikasi sementara tidak tersedia.", { status: 503 });
         if (isAuthPage) return response;
         return redirectTo(request, response, "/login");
     }
 
-    const banned = await isUserBanned(supabase, user.id);
+    const accountFailure = await getAccountAccessFailure(supabase, user.id);
+
+    if (accountFailure?.status === 503) {
+        return new Response(accountFailure.error, {
+            status: 503,
+            headers: { "Cache-Control": "no-store" },
+        });
+    }
+
+    const banned = accountFailure?.status === 403;
     if (banned) {
         if (isBannedPage) return response;
         return redirectTo(request, response, "/banned");
