@@ -116,7 +116,16 @@ const WORKSPACE_ITEMS: {
     { id: "pesan", label: "Pesan" },
 ];
 
-const TABS: { id: JobTab; label: string; description: string }[] = [
+const TABS: {
+    id: JobTab;
+    label: string;
+    description: string;
+}[] = [
+    {
+        id: "rekomendasi",
+        label: "Rekomendasi Untukmu",
+        description: "Lowongan yang dipersonalisasi untukmu",
+    },
     {
         id: "terbaru",
         label: "Loker Terbaru",
@@ -227,7 +236,12 @@ export default function HomeJobFeed({
         }
         if (filters.city.trim()) params.set("city", filters.city.trim());
         if (filters.radiusKm) params.set("radiusKm", filters.radiusKm);
-        if (filters.sort) params.set("sort", filters.sort);
+        if (
+            filters.sort &&
+            (savedOnly || activeTab !== "rekomendasi")
+        ) {
+            params.set("sort", filters.sort);
+        }
         return params.toString();
     }, [activeTab, savedOnly, searchQuery, filters]);
 
@@ -357,6 +371,9 @@ export default function HomeJobFeed({
             : "Lengkapi domisili agar loker terdekat aktif";
     } else if (activeTab === "urgent") {
         statusDescription = "Membutuhkan pekerja secepatnya";
+    } else if (activeTab === "rekomendasi") {
+        statusDescription =
+            "Diurutkan berdasarkan riwayat lamaran dan domisilimu";
     } else {
         statusDescription = "Lowongan 7 hari terakhir";
     }
@@ -364,6 +381,15 @@ export default function HomeJobFeed({
     function handleTabChange(tab: JobTab) {
         setActiveTab(tab);
         setSavedOnly(false);
+
+        if (tab === "rekomendasi") {
+            setFilters((prev) => ({
+                ...prev,
+                sort: "",
+            }));
+
+            setRetryCounter((prev) => prev + 1);
+        }
     }
 
     function handleToggleSave(jobId: string) {
@@ -557,11 +583,11 @@ export default function HomeJobFeed({
                         </section>
 
                         <section
-                            className="filter-row"
+                            className="filter-row recommendation-filter-row"
                             aria-label="Tab Lowongan & Filter"
                         >
                             <nav
-                                className="trail-nav"
+                                className="trail-nav recommendation-tabs"
                                 aria-label="Tab Lowongan Careerplace"
                             >
                                 <svg
@@ -641,7 +667,12 @@ export default function HomeJobFeed({
                                 <select
                                     className="sort-select"
                                     aria-label="Urutkan lowongan"
-                                    value={filters.sort}
+                                    disabled={!savedOnly && activeTab === "rekomendasi"}
+                                    value={
+                                        !savedOnly && activeTab === "rekomendasi"
+                                            ? ""
+                                            : filters.sort
+                                    }
                                     onChange={(e) =>
                                         setFilters((prev) => ({
                                             ...prev,
@@ -650,7 +681,9 @@ export default function HomeJobFeed({
                                     }
                                 >
                                     <option value="">
-                                        Urutkan: Default tab
+                                        {!savedOnly && activeTab === "rekomendasi"
+                                            ? "Urutkan: Skor kecocokan"
+                                            : "Urutkan: Default tab"}
                                     </option>
                                     {SORT_OPTIONS.map((opt) => (
                                         <option
@@ -665,12 +698,54 @@ export default function HomeJobFeed({
                                 <JobFilterDropdown
                                     categories={categories}
                                     filters={filters}
-                                    onApply={setFilters}
+                                    onApply={(nextFilters) =>
+                                        setFilters({
+                                            ...nextFilters,
+                                            sort:
+                                                !savedOnly && activeTab === "rekomendasi"
+                                                    ? ""
+                                                    : nextFilters.sort,
+                                        })
+                                    }
                                     onReset={() => setFilters(EMPTY_JOB_FILTERS)}
                                     locationLabel={locationLabel || undefined}
                                 />
                             </div>
                         </section>
+
+                        {!savedOnly && activeTab === "rekomendasi" && (
+    <section className="recommendation-info">
+        <div
+            className="recommendation-info-icon"
+            aria-hidden="true"
+        >
+            ✦
+        </div>
+
+        <div className="recommendation-info-content">
+            <h3>Lowongan pilihan untukmu</h3>
+
+            <p>
+                CareerPlace menyusun rekomendasi berdasarkan
+                riwayat lamaran, kategori pekerjaan, tipe
+                pekerjaan, domisili, dan kebaruan lowongan.
+            </p>
+
+            <span>
+                Skor kecocokan bukan jaminan diterima bekerja.
+            </span>
+        </div>
+
+        <button
+            type="button"
+            className="recommendation-refresh"
+            onClick={handleRetry}
+            disabled={loading}
+        >
+            {loading ? "Memuat..." : "Perbarui"}
+        </button>
+    </section>
+)}
 
                         <div className="feed-status-bar">
                             <span>

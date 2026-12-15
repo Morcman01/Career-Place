@@ -146,10 +146,69 @@ export default function JobCard({
                 </div>
             </div>
 
-            <div className="tile-center">
-                <h2 className="tile-title">{job.title}</h2>
-                <p className="tile-summary">{job.description}</p>
+<div className="tile-center">
+    <h2 className="tile-title">{job.title}</h2>
+    <p className="tile-summary">{job.description}</p>
+</div>
+
+{job.recommendation && (
+    <div className="job-recommendation">
+
+        <div className="job-recommendation-header">
+            <span className="job-recommendation-label">
+                <span aria-hidden="true">✦</span>
+                Skor Kecocokan
+            </span>
+
+            <span className="job-recommendation-score">
+                {job.recommendation.score.toLocaleString(
+                    "id-ID",
+                    {
+                        maximumFractionDigits: 1,
+                    }
+                )}
+                <small>/100</small>
+            </span>
+        </div>
+
+        <div
+            className="job-recommendation-track"
+            role="progressbar"
+            aria-label="Skor kecocokan pekerjaan"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={job.recommendation.score}
+        >
+            <div
+                className="job-recommendation-fill"
+                style={{
+                    width: `${job.recommendation.score}%`,
+                }}
+            />
+        </div>
+
+        {job.recommendation.reasons.length > 0 ? (
+            <div className="job-recommendation-reasons">
+
+                {job.recommendation.reasons
+                    .slice(0, 3)
+                    .map((reason) => (
+                        <span
+                            key={reason}
+                            className="job-recommendation-reason"
+                        >
+                            <span aria-hidden="true">✓</span>
+                            {reason}
+                        </span>
+                    ))}
             </div>
+        ) : (
+            <p className="job-recommendation-fallback">
+                Berdasarkan informasi pekerjaan yang tersedia.
+            </p>
+        )}
+    </div>
+)}
 
             <div className="tile-bottom">
                 <div className="tile-wage">

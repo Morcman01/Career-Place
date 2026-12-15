@@ -1,3 +1,9 @@
+import {
+    buildRecommendationContext,
+    calculateRecommendation,
+    type RecommendationHistoryItem,
+} from "@/app/lib/jobs/recommendation";
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AuthenticatedUser } from "@/app/lib/supabase/auth";
 import { getDisplayName } from "@/app/lib/supabase/auth";
@@ -30,7 +36,12 @@ const DEFAULT_RADIUS_KM = 25;
 const DEFAULT_FEED_LIMIT = 100;
 const MAX_FEED_LIMIT = 200;
 
-const VALID_TABS = new Set<string>(["terbaru", "terdekat", "urgent"]);
+const VALID_TABS = new Set<string>([
+    "terbaru",
+    "terdekat",
+    "urgent",
+    "rekomendasi",
+]);
 const VALID_SORTS = new Set<string>(SORT_OPTIONS.map((opt) => opt.value));
 
 type RawJobRow = Omit<
@@ -152,10 +163,24 @@ export function parseJobFeedParams(
     const includeMeta = searchParams.get("includeMeta") !== "0";
 
     if (tab && !VALID_TABS.has(tab)) {
-        return { ok: false, error: "Parameter tab tidak valid." };
+        return {
+            ok: false,
+            error: "Parameter tab tidak valid.",
+        };
     }
+
+    if (mine && tab === "rekomendasi") {
+        return {
+            ok: false,
+            error: "Tab rekomendasi tidak dapat digunakan bersama parameter mine.",
+        };
+    }
+
     if (sort && !VALID_SORTS.has(sort)) {
-        return { ok: false, error: "Parameter sort tidak valid." };
+        return {
+            ok: false,
+            error: "Parameter sort tidak valid.",
+        };
     }
 
     let categoryId: number | null = null;
@@ -217,8 +242,12 @@ export async function queryJobsFeed(
 ): Promise<
     { ok: true; data: JobFeedResult } | { ok: false; error: string }
 > {
+    const isRecommendation =
+        params.tab === "rekomendasi";
+
     const needsProfileBeforeQuery =
-        params.tab === "terdekat" || params.radiusKm !== null;
+        params.tab === "terdekat" ||
+        params.radiusKm !== null;
     const needsCategoriesBeforeQuery = Boolean(params.searchQuery);
 
     // Fetch only what is required to construct SQL filters up front (both are TTL-cached
@@ -347,6 +376,12 @@ export async function queryJobsFeed(
             .or(`expires_at.is.null,expires_at.gt.${nowIso}`);
     }
 
+    if (isRecommendation) {
+        query = query
+            .eq("moderation_status", "active")
+            .neq("employer_id", user.id);
+    }
+
     if (params.tab === "terbaru") {
         const weekAgoIso = new Date(
             now.getTime() - SEVEN_DAYS_MS
@@ -468,21 +503,37 @@ export async function queryJobsFeed(
     }
 
     // Push sorting to PostgreSQL where directly expressible
-    if (params.sort === "start_date_asc") {
+    if (isRecommendation) {
         query = query
-            .order("start_date", { ascending: true, nullsFirst: false })
-            .order("created_at", { ascending: false });
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: true });
+    } else if (params.sort === "start_date_asc") {
+        query = query
+            .order("start_date", {
+                ascending: true,
+                nullsFirst: false,
+            })
+            .order("created_at", {
+                ascending: false,
+            });
     } else {
-        query = query.order("created_at", { ascending: false });
+        query = query.order("created_at", {
+            ascending: false,
+        });
     }
 
     // Apply safe upper bound (fetch slightly extra when JS post-filtering on Haversine radius)
     const needsRadiusPostFilter =
         (params.tab === "terdekat" && hasPreUserCoords) ||
         (params.radiusKm !== null && hasPreUserCoords);
-    const dbLimit = needsRadiusPostFilter
-        ? Math.min(params.limit * 2, MAX_FEED_LIMIT)
-        : params.limit;
+    const MAX_RECOMMENDATION_CANDIDATES = 500;
+
+    const dbLimit = isRecommendation
+        ? MAX_RECOMMENDATION_CANDIDATES
+        : needsRadiusPostFilter
+          ? Math.min(params.limit * 2, MAX_FEED_LIMIT)
+          : params.limit;
+
     query = query.limit(dbLimit);
 
     const [jobsRes, finalCategoriesRes, finalUserProfile, viewerModState] =
@@ -577,8 +628,274 @@ export async function queryJobsFeed(
         );
     }
 
+        // =====================================================
+    // RECOMMENDATION CAPACITY FILTER
+    // =====================================================
+
+    if (isRecommendation && items.length > 0) {
+
+        const candidateIds = items.map(
+            (job) => job.id
+        );
+
+        const { data, error } = await supabase.rpc(
+            "get_recommendation_eligible_jobs",
+            {
+                p_job_ids: candidateIds,
+            }
+        );
+
+        if (error || !Array.isArray(data)) {
+
+            console.error(
+                "[recommendation] Capacity check failed:",
+                error?.message ?? "Invalid RPC response"
+            );
+
+            return {
+                ok: false,
+                error:
+                    "Gagal memeriksa ketersediaan kuota lowongan.",
+            };
+        }
+
+        const eligibleJobIds = new Set(
+            (
+                data as {
+                    job_id: string;
+                }[]
+            ).map((row) => row.job_id)
+        );
+
+        items = items.filter((job) =>
+            eligibleJobIds.has(job.id)
+        );
+    }
+
+        // =====================================================
+    // PERSONALIZED JOB RECOMMENDATION
+    // =====================================================
+
+    if (isRecommendation && items.length > 0) {
+        type HistoryJob = {
+            category_id: number | null;
+            job_type: string;
+            moderation_status: string;
+        };
+
+        type ApplicationHistoryRow = {
+            job_id: string;
+            status: string;
+            attempt_count: number;
+            job: HistoryJob | HistoryJob[] | null;
+        };
+
+        const applications: ApplicationHistoryRow[] = [];
+
+        const HISTORY_PAGE_SIZE = 200;
+
+        // Fetch only applications belonging to
+        // the currently authenticated user.
+
+        for (
+            let offset = 0;
+            ;
+            offset += HISTORY_PAGE_SIZE
+        ) {
+            const { data, error } = await supabase
+                .from("applications")
+                .select(`
+                    job_id,
+                    status,
+                    attempt_count,
+                    job:job_listings (
+                        category_id,
+                        job_type,
+                        moderation_status
+                    )
+                `)
+                .eq("applicant_id", user.id)
+                .order("id", { ascending: true })
+                .range(
+                    offset,
+                    offset + HISTORY_PAGE_SIZE - 1
+                );
+
+            if (error) {
+                console.error(
+                    "[recommendation] Failed to load history:",
+                    error.message
+                );
+
+                return {
+                    ok: false,
+                    error:
+                        "Gagal memuat riwayat rekomendasi.",
+                };
+            }
+
+            const rows = (data ?? []) as unknown as
+                ApplicationHistoryRow[];
+
+            applications.push(...rows);
+
+            if (rows.length < HISTORY_PAGE_SIZE) {
+                break;
+            }
+        }
+
+        // ---------------------------------------------
+        // Map existing applications by job ID
+        // ---------------------------------------------
+
+        const applicationMap = new Map(
+            applications.map((application) => [
+                application.job_id,
+                application,
+            ])
+        );
+
+        // ---------------------------------------------
+        // Build personalized preference history
+        // ---------------------------------------------
+
+        const history: RecommendationHistoryItem[] =
+            [];
+
+        for (const application of applications) {
+            const relatedJob = Array.isArray(
+                application.job
+            )
+                ? application.job[0]
+                : application.job;
+
+            if (!relatedJob) {
+                continue;
+            }
+
+            if (
+                relatedJob.moderation_status !== "active"
+            ) {
+                continue;
+            }
+
+            history.push({
+                status: application.status,
+                category_id: relatedJob.category_id,
+                job_type: relatedJob.job_type,
+            });
+        }
+
+        // ---------------------------------------------
+        // Filter application eligibility
+        // ---------------------------------------------
+
+        items = items.filter((job) => {
+            if (job.employer_id === user.id) {
+                return false;
+            }
+
+            const application =
+                applicationMap.get(job.id);
+
+            // Never applied before
+            if (!application) {
+                return true;
+            }
+
+            // Allow a recommendation for withdrawn
+            // applications with one attempt remaining.
+            if (
+                application.status === "withdrawn" &&
+                application.attempt_count === 1
+            ) {
+                return true;
+            }
+
+            // Block pending, accepted, rejected,
+            // permanently withdrawn, and unknown states.
+            return false;
+        });
+
+        // ---------------------------------------------
+        // Build recommendation context
+        // ---------------------------------------------
+
+        const context = buildRecommendationContext(
+            {
+                city:
+                    finalUserProfile?.city ?? null,
+
+                province:
+                    finalUserProfile?.province ?? null,
+
+                latitude:
+                    finalUserProfile?.latitude ?? null,
+
+                longitude:
+                    finalUserProfile?.longitude ?? null,
+            },
+            history
+        );
+
+        // ---------------------------------------------
+        // Calculate weighted recommendation scores
+        // ---------------------------------------------
+
+        items = items.map((job) => {
+            const recommendation =
+                calculateRecommendation(
+                    job,
+                    context,
+                    now.getTime()
+                );
+
+            return {
+                ...job,
+                recommendation,
+                distance_km:
+                    recommendation.distanceKm,
+            };
+        });
+
+        // ---------------------------------------------
+        // Rank recommendations
+        // ---------------------------------------------
+
+        items.sort((a, b) => {
+            const scoreA =
+                a.recommendation?.score ?? 0;
+
+            const scoreB =
+                b.recommendation?.score ?? 0;
+
+            const scoreDifference =
+                scoreB - scoreA;
+
+            if (scoreDifference !== 0) {
+                return scoreDifference;
+            }
+
+            // Tie breaker: newest listing first.
+            const dateDifference =
+                b.created_at.localeCompare(
+                    a.created_at
+                );
+
+            if (dateDifference !== 0) {
+                return dateDifference;
+            }
+
+            // Stable final tie breaker.
+            return a.id.localeCompare(b.id);
+        });
+    }
+
     // Apply in-memory sorts that depend on coalesced salary or proximity tiers
-    if (params.sort === "salary_desc") {
+    if (isRecommendation) {
+        // Recommendation items are already ranked
+        // by their personalized weighted score.
+    } else if (params.sort === "salary_desc") {
         items.sort((a, b) => {
             const sa = a.salary_max ?? a.salary_min ?? -1;
             const sb = b.salary_max ?? b.salary_min ?? -1;
@@ -616,7 +933,7 @@ export async function queryJobsFeed(
 
     // Keep public feed restricted to active listings (while letting original authors
     // still see their own shadowbanned / pending_review listings without tipping them off)
-    if (!params.mine) {
+    if (!params.mine && !isRecommendation) {
         const modCheckRes = await supabase
             .from("job_listings")
             .select("id, moderation_status")
