@@ -1778,7 +1778,7 @@ textarea.field-input {
   }
 
   .jobs-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1854,4 +1854,399 @@ textarea.field-input {
     flex-direction: row;
     gap: 10px;
   }
+}
+/* ======================================================
+   CAREERPLACE - RECOMMENDATION SYSTEM
+   ====================================================== */
+
+.recommendation-filter-row {
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.trail-nav.recommendation-tabs {
+    flex: 1 1 520px;
+    min-width: 0;
+    max-width: none;
+    width: auto;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.recommendation-tabs .nav-stop {
+    white-space: nowrap;
+}
+
+.sort-select:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+
+/* Recommendation information banner */
+
+.recommendation-info {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+
+    padding: 18px 20px;
+    margin: 12px 0 18px;
+
+    border: 1px solid #ecd1cf;
+    border-radius: 14px;
+
+    background: linear-gradient(
+        115deg,
+        #fff5f4 0%,
+        #ffffff 100%
+    );
+}
+
+.recommendation-info-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    flex-shrink: 0;
+    width: 42px;
+    height: 42px;
+
+    border-radius: 12px;
+
+    background: #fce8e7;
+    color: #c81e1e;
+
+    font-size: 25px;
+}
+
+.recommendation-info-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.recommendation-info-content h3 {
+    margin: 0 0 5px;
+    color: #982020;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.recommendation-info-content p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.65;
+    color: #625b57;
+}
+
+.recommendation-info-content > span {
+    display: block;
+    margin-top: 7px;
+    color: #847c76;
+    font-size: 11px;
+}
+
+.recommendation-refresh {
+    flex-shrink: 0;
+
+    padding: 7px 12px;
+
+    border: 1px solid #ecd1cf;
+    border-radius: 8px;
+
+    background: #fff;
+    color: #b91c1c;
+
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+
+    cursor: pointer;
+}
+
+.recommendation-refresh:hover:not(:disabled) {
+    background: #fff0ef;
+    border-color: #c81e1e;
+}
+
+.recommendation-refresh:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+
+/* Recommendation score inside job card */
+
+.job-recommendation {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+
+    margin: 10px 0 12px;
+    padding: 12px 14px;
+
+    border: 1px solid #efdedb;
+    border-radius: 10px;
+
+    background: #fff9f8;
+}
+
+.job-recommendation-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.job-recommendation-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    color: #a52b26;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.job-recommendation-label > span {
+    color: #c81e1e;
+    font-size: 15px;
+}
+
+.job-recommendation-score {
+    color: #c81e1e;
+    font-size: 19px;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.job-recommendation-score small {
+    margin-left: 2px;
+    color: #9a817d;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.job-recommendation-track {
+    width: 100%;
+    height: 5px;
+
+    overflow: hidden;
+    border-radius: 999px;
+
+    background: #efdfdc;
+}
+
+.job-recommendation-fill {
+    height: 100%;
+    border-radius: inherit;
+
+    background: linear-gradient(
+        90deg,
+        #e56b61,
+        #c81e1e
+    );
+
+    transition: width 0.3s ease;
+}
+
+.job-recommendation-reasons {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.job-recommendation-reason {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+
+    font-size: 11px;
+    line-height: 1.5;
+
+    color: #71615b;
+}
+
+.job-recommendation-reason > span {
+    color: #b8493d;
+    font-weight: 700;
+}
+
+.job-recommendation-fallback {
+    margin: 0;
+    color: #847c76;
+    font-size: 11px;
+}
+
+
+/* Responsive recommendation layout */
+
+@media (max-width: 768px) {
+    .trail-nav.recommendation-tabs {
+        flex-basis: 100%;
+        gap: 7px;
+    }
+
+    .recommendation-tabs .trail-curve-svg {
+        display: none;
+    }
+
+    .recommendation-info {
+        padding: 14px;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .recommendation-info-icon {
+        width: 34px;
+        height: 34px;
+        font-size: 21px;
+    }
+
+    .recommendation-info-content h3 {
+        font-size: 14px;
+    }
+
+    .recommendation-info-content p {
+        font-size: 12px;
+    }
+
+    .recommendation-refresh {
+        margin-left: auto;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .job-recommendation-fill {
+        transition: none;
+    }
+}
+/* =====================================================
+   CAREERPLACE - RESPONSIVE JOB CARD FIX
+   Prevent grid and flex intrinsic-width overflow
+   ===================================================== */
+
+.jobs-grid {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.jobs-grid > .job-tile {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.job-tile .tile-top,
+.job-tile .tile-center,
+.job-tile .tile-bottom {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.job-tile .tile-employer-row {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.job-tile .tile-source {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.job-tile .tile-meta {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.job-tile .tile-shop {
+  min-width: 0;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.job-tile .tile-top-actions {
+  flex-shrink: 0;
+}
+
+.job-tile .tile-title,
+.job-tile .tile-summary {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Recommendation panel */
+
+.job-tile .job-recommendation {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.job-recommendation-header {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.job-recommendation-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.job-recommendation-score {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.job-recommendation-track {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.job-recommendation-reasons,
+.job-recommendation-reason {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Mobile-specific adjustments */
+
+@media (max-width: 600px) {
+
+  .jobs-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .job-tile {
+    width: 100%;
+  }
+
+  .job-tile .tile-top {
+    gap: 8px;
+  }
+
+  .job-tile .tile-side {
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .job-tile .tile-wage {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .job-recommendation-header {
+    gap: 6px;
+  }
+
 }

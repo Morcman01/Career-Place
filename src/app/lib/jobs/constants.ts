@@ -1,3 +1,5 @@
+import type { RecommendationResult } from "./recommendation";
+
 export const JOB_TYPE_OPTIONS = [
     { value: "full_time", label: "Penuh waktu (Full-time)" },
     { value: "part_time", label: "Paruh waktu (Part-time)" },
@@ -29,7 +31,11 @@ export const SORT_OPTIONS = [
     { value: "start_date_asc", label: "Mulai paling dekat" },
 ] as const;
 
-export type JobTab = "terbaru" | "terdekat" | "urgent";
+export type JobTab =
+    | "terbaru"
+    | "terdekat"
+    | "urgent"
+    | "rekomendasi";
 
 export type JobCategory = {
     id: number;
@@ -72,6 +78,7 @@ export type JobListingItem = {
     created_at: string;
     updated_at: string;
     distance_km: number | null;
+    recommendation?: RecommendationResult;
 };
 
 const JOB_TYPE_LABELS: Record<string, string> = Object.fromEntries(
