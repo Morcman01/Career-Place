@@ -600,6 +600,20 @@ export default function AdminTriageQueue({
                             ev.targetType,
                             ev.targetId
                         );
+                        const reviewBombAlert = ev.eventType === "review_bomb";
+                        const openRiskAction = (action: ModerationActionType) => {
+                            setActionError("");
+                            setReasonInput("");
+
+                            setModalAction({
+                                kind: "moderation",
+                                action,
+                                targetType: ev.targetType,
+                                targetId: ev.targetId,
+                                targetLabel: ev.targetLabel,
+                                riskEventId: ev.id,
+                            });
+                        };
                         return (
                             <article
                                 key={ev.id}
@@ -654,85 +668,76 @@ export default function AdminTriageQueue({
                                     </pre>
                                 )}
 
+
                                 {!ev.isResolved && (
                                     <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#E7E2DE] pt-3">
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setActionError("");
-                                                setReasonInput("");
-                                                setModalAction({
-                                                    kind: "moderation",
-                                                    action: "approve_content",
-                                                    targetType: ev.targetType,
-                                                    targetId: ev.targetId,
-                                                    targetLabel: ev.targetLabel,
-                                                    riskEventId: ev.id,
-                                                });
-                                            }}
-                                            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
-                                        >
-                                            Approve & Resolve
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setActionError("");
-                                                setReasonInput("");
-                                                setModalAction({
-                                                    kind: "moderation",
-                                                    action: "shadowban",
-                                                    targetType: ev.targetType,
-                                                    targetId: ev.targetId,
-                                                    targetLabel: ev.targetLabel,
-                                                    riskEventId: ev.id,
-                                                });
-                                            }}
-                                            className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-100"
-                                        >
-                                            Shadowban
-                                        </button>
-                                        {ev.targetType === "job" && (
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setActionError("");
-                                                    setReasonInput("");
-                                                    setModalAction({
-                                                        kind: "moderation",
-                                                        action: "remove_listing",
-                                                        targetType: "job",
-                                                        targetId: ev.targetId,
-                                                        targetLabel:
-                                                            ev.targetLabel,
-                                                        riskEventId: ev.id,
-                                                    });
-                                                }}
-                                                className="rounded-lg border border-red-300 bg-[#FDF2F2] px-3 py-1.5 text-xs font-medium text-[#C81E1E] hover:bg-red-100"
-                                            >
-                                                Remove Listing
-                                            </button>
+
+                                        {reviewBombAlert && (
+                                            <p className="w-full rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                                                Target alert ini adalah pengguna yang menerima
+                                                review. Periksa aktivitas reviewer sebelum
+                                                mengambil tindakan terhadap akun mana pun.
+                                            </p>
                                         )}
+
                                         <button
                                             type="button"
-                                            onClick={() => {
-                                                setActionError("");
-                                                setReasonInput("");
-                                                setModalAction({
-                                                    kind: "moderation",
-                                                    action: "ban_user",
-                                                    targetType: ev.targetType,
-                                                    targetId: ev.targetId,
-                                                    targetLabel: ev.targetLabel,
-                                                    riskEventId: ev.id,
-                                                });
-                                            }}
-                                            className="rounded-lg bg-[#C81E1E] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#A31616]"
+                                            onClick={() => openRiskAction("resolve_risk_event")}
+                                            className="rounded-lg border border-[#D6CFC9] bg-white px-3 py-1.5 text-xs font-medium text-[#52525B] hover:bg-[#FAF9F7]"
                                         >
-                                            Ban User
+                                            Resolve Alert
                                         </button>
+
+                                        {!reviewBombAlert && (
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openRiskAction("approve_content")}
+                                                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700"
+                                                >
+                                                    Approve & Resolve
+                                                </button>
+
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openRiskAction("shadowban")}
+                                                    className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-100"
+                                                >
+                                                    Shadowban
+                                                </button>
+
+                                                {ev.targetType === "job" && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openRiskAction("remove_listing")}
+                                                        className="rounded-lg border border-red-300 bg-[#FDF2F2] px-3 py-1.5 text-xs font-medium text-[#C81E1E] hover:bg-red-100"
+                                                    >
+                                                        Remove Listing
+                                                    </button>
+                                                )}
+
+                                                {ev.targetType === "review" && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openRiskAction("remove_review")}
+                                                        className="rounded-lg border border-red-300 bg-[#FDF2F2] px-3 py-1.5 text-xs font-medium text-[#C81E1E] hover:bg-red-100"
+                                                    >
+                                                        Remove Review
+                                                    </button>
+                                                )}
+
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openRiskAction("ban_user")}
+                                                    className="rounded-lg bg-[#C81E1E] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#A31616]"
+                                                >
+                                                    Ban User
+                                                </button>
+                                            </>
+                                        )}
                                     </div>
                                 )}
+
                             </article>
                         );
                     })}

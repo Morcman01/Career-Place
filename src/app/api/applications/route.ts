@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/app/lib/supabase/server";
 import { requireAuthenticatedUser } from "@/app/lib/supabase/auth";
 import { checkUserProfileCompleted } from "@/app/lib/supabase/profile";
-import { isUserBanned } from "@/app/lib/auth/require-admin";
+import { getAccountAccessFailure } from "@/app/lib/auth/require-admin";
 import {
     detectCvFileType,
     isContentLengthTooLarge,
@@ -78,7 +78,19 @@ export async function POST(request: Request) {
 
     if (auth.response) return auth.response;
 
-    if (await isUserBanned(supabase, auth.user.id)) {
+    const accountFailure = await getAccountAccessFailure(supabase, auth.user.id);
+
+    if (accountFailure?.status === 503) {
+        return NextResponse.json(
+            {
+                error: accountFailure.error,
+                code: "ACCOUNT_STATUS_UNAVAILABLE",
+            },
+            { status: 503 }
+        );
+    }
+
+    if (accountFailure) {
         return NextResponse.json(
             {
                 error: "Akunmu sedang diblokir dan tidak dapat melamar pekerjaan.",
@@ -351,28 +363,15 @@ export async function POST(request: Request) {
         }
     }
 
-    // Membersihkan CV baru jika database secara
-    // pasti menolak penyimpanan lamaran.
+    // Retain uploaded CVs until a safe maintenance
+    // process can verify and remove unreferenced files.
 
-    async function cleanupUploadedCv() {
+    function noteCvCleanupRequired() {
         if (!cvPath) return;
 
-        try {
-            const { error } = await supabase.storage
-                .from("cv-uploads")
-                .remove([cvPath]);
-
-            if (error) {
-                console.warn(
-                    "[applications] CV cleanup failed:",
-                    error.message
-                );
-            }
-        } catch {
-            console.warn(
-                "[applications] CV cleanup request failed"
-            );
-        }
+        console.warn(
+            "[applications] Uploaded CV retained for maintenance review."
+        );
     }
 
     // =================================================
@@ -396,7 +395,7 @@ export async function POST(request: Request) {
                     : undefined;
 
             if (knownError) {
-                await cleanupUploadedCv();
+                noteCvCleanupRequired();
 
                 return NextResponse.json(
                     {
@@ -444,7 +443,7 @@ export async function POST(request: Request) {
 
     if (insertError) {
         if (insertError.code === "23505") {
-            await cleanupUploadedCv();
+            noteCvCleanupRequired();
 
             return NextResponse.json(
                 {
@@ -456,7 +455,7 @@ export async function POST(request: Request) {
         }
 
         if (insertError.code === "42501") {
-            await cleanupUploadedCv();
+            noteCvCleanupRequired();
 
             return NextResponse.json(
                 {
@@ -471,7 +470,7 @@ export async function POST(request: Request) {
             insertError.code === "23514" ||
             insertError.code === "23502"
         ) {
-            await cleanupUploadedCv();
+            noteCvCleanupRequired();
         }
 
         console.warn(

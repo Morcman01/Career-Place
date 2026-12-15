@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/app/lib/supabase/server";
 import { requireAuthenticatedUser } from "@/app/lib/supabase/auth";
-import { isUserBanned } from "@/app/lib/auth/require-admin";
+import { getAccountAccessFailure } from "@/app/lib/auth/require-admin";
 import { isValidUuid } from "@/app/lib/validation/common";
 
 const DECISION_ERRORS: Record<
@@ -44,6 +44,18 @@ const DECISION_ERRORS: Record<
     INVALID_APPLICATION_ATTEMPT: {
         status: 400,
         message: "Data percobaan lamaran tidak valid.",
+    },
+    EMPLOYER_PROFILE_UNAVAILABLE: {
+        status: 403,
+        message: "Profil akunmu belum tersedia atau tidak dapat diverifikasi.",
+    },
+    JOB_MODERATION_RESTRICTED: {
+        status: 409,
+        message: "Lowongan sedang dibatasi oleh sistem moderasi. Kamu belum dapat menerima pekerja.",
+    },
+    APPLICANT_UNAVAILABLE: {
+        status: 409,
+        message: "Pelamar ini sedang tidak dapat diterima. Silakan periksa kembali status lamaran.",
     },
     JOB_CAPACITY_REACHED: {
         status: 409,
@@ -134,7 +146,19 @@ export async function PATCH(
     // 4. Pemeriksaan status akun
     // =================================================
 
-    if (await isUserBanned(supabase, auth.user.id)) {
+    const accountFailure = await getAccountAccessFailure(supabase, auth.user.id);
+
+    if (accountFailure?.status === 503) {
+        return NextResponse.json(
+            {
+                error: accountFailure.error,
+                code: "ACCOUNT_STATUS_UNAVAILABLE",
+            },
+            { status: 503 }
+        );
+    }
+
+    if (accountFailure) {
         return NextResponse.json(
             {
                 error: "Akunmu sedang diblokir.",

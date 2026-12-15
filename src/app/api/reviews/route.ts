@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/app/lib/supabase/server";
 import { requireAuthenticatedUser } from "@/app/lib/supabase/auth";
-import { isUserBanned } from "@/app/lib/auth/require-admin";
+import { getAccountAccessFailure } from "@/app/lib/auth/require-admin";
 import { isValidUuid } from "@/app/lib/validation/common";
-import { hashClientIp } from "@/app/lib/moderation/risk-screening";
 import type {
     EligibleReviewInteraction,
     PublicProfileSummary,
@@ -53,10 +52,10 @@ function isMissingTableError(
     error: { code?: string; message?: string } | null
 ): boolean {
     if (!error) return false;
+
     return (
         error.code === "42P01" ||
-        error.code === "PGRST205" ||
-        Boolean(error.message?.includes("user_reviews"))
+        error.code === "PGRST205"
     );
 }
 
@@ -75,7 +74,19 @@ export async function GET(request: Request) {
     const auth = await requireAuthenticatedUser(supabase);
     if (auth.response) return auth.response;
 
-    if (await isUserBanned(supabase, auth.user.id)) {
+    const accountFailure = await getAccountAccessFailure(supabase, auth.user.id);
+
+    if (accountFailure?.status === 503) {
+        return NextResponse.json(
+            {
+                error: accountFailure.error,
+                code: "ACCOUNT_STATUS_UNAVAILABLE",
+            },
+            { status: 503 }
+        );
+    }
+
+    if (accountFailure) {
         return NextResponse.json(
             { error: "Akunmu sedang diblokir." },
             { status: 403 }
@@ -425,7 +436,19 @@ export async function POST(request: Request) {
     const auth = await requireAuthenticatedUser(supabase);
     if (auth.response) return auth.response;
 
-    if (await isUserBanned(supabase, auth.user.id)) {
+    const accountFailure = await getAccountAccessFailure(supabase, auth.user.id);
+
+    if (accountFailure?.status === 503) {
+        return NextResponse.json(
+            {
+                error: accountFailure.error,
+                code: "ACCOUNT_STATUS_UNAVAILABLE",
+            },
+            { status: 503 }
+        );
+    }
+
+    if (accountFailure) {
         return NextResponse.json(
             { error: "Akunmu sedang diblokir dan tidak dapat memberi ulasan." },
             { status: 403 }
@@ -526,9 +549,7 @@ export async function POST(request: Request) {
         );
     }
 
-    const ipHash = hashClientIp(request);
-
-    let insertRes = await supabase
+        const { data: inserted, error: insertError } = await supabase
         .from("user_reviews")
         .insert({
             job_id: job.id,
@@ -538,32 +559,9 @@ export async function POST(request: Request) {
             reviewee_role: revieweeRole,
             rating,
             comment: rawComment || null,
-            ip_hash: ipHash,
-            moderation_status: "active",
         })
         .select("id, rating, comment, reviewee_role, created_at")
         .single();
-
-    if (
-        insertRes.error &&
-        (insertRes.error.code === "42703" || insertRes.error.code === "PGRST204")
-    ) {
-        insertRes = await supabase
-            .from("user_reviews")
-            .insert({
-                job_id: job.id,
-                application_id: app.id,
-                reviewer_id: auth.user.id,
-                reviewee_id: revieweeId,
-                reviewee_role: revieweeRole,
-                rating,
-                comment: rawComment || null,
-            })
-            .select("id, rating, comment, reviewee_role, created_at")
-            .single();
-    }
-
-    const { data: inserted, error: insertError } = insertRes;
 
     if (insertError) {
         if (isMissingTableError(insertError)) {
@@ -574,58 +572,43 @@ export async function POST(request: Request) {
                 { status: 503 }
             );
         }
+
         if (insertError.code === "23505") {
             return NextResponse.json(
-                { error: "Kamu sudah memberikan ulasan untuk pekerjaan ini." },
+                {
+                    error: "Kamu sudah memberikan ulasan untuk pekerjaan ini.",
+                },
                 { status: 409 }
             );
         }
-        console.warn("[reviews] POST insert failed:", insertError.message);
+
+        if (insertError.code === "42501") {
+            return NextResponse.json(
+                {
+                    error: "Kamu tidak memiliki izin untuk memberikan ulasan ini.",
+                },
+                { status: 403 }
+            );
+        }
+
+        console.warn(
+            "[reviews] POST insert failed:",
+            insertError.message
+        );
+
         return NextResponse.json(
-            { error: "Gagal mengirim ulasan. Silakan coba lagi." },
+            {
+                error: "Gagal mengirim ulasan. Silakan coba lagi.",
+            },
             { status: 400 }
         );
     }
 
-    // Automated review-bombing / velocity check (>5 reviews in 10m or >=2 sharing an IP hash)
-    const { data: velocityRows, error: velErr } = await supabase.rpc(
-        "check_review_velocity",
-        {
-            p_reviewee_id: revieweeId,
-            p_ip_hash: ipHash,
-        }
-    );
-
-    if (!velErr && Array.isArray(velocityRows) && velocityRows.length > 0) {
-        const vel = velocityRows[0] as {
-            recent_target_count: number | string;
-            recent_ip_count: number | string;
-        };
-        const targetCount = Number(vel.recent_target_count) || 0;
-        const ipCount = Number(vel.recent_ip_count) || 0;
-
-        if (targetCount > 5 || (Boolean(ipHash) && ipCount >= 2)) {
-            const { error: riskErr } = await supabase.rpc("log_risk_event", {
-                p_event_type: "review_bomb",
-                p_severity: targetCount > 5 ? "high" : "medium",
-                p_target_type: "profile",
-                p_target_id: revieweeId,
-                p_metadata: {
-                    review_id: inserted.id,
-                    job_id: job.id,
-                    reviewer_id: auth.user.id,
-                    recent_target_count_10m: targetCount,
-                    recent_ip_count_10m: ipCount,
-                },
-                p_ip_hash: ipHash,
-            });
-            if (riskErr) {
-                console.warn(
-                    "[reviews] log_risk_event failed:",
-                    riskErr.message
-                );
-            }
-        }
+    if (!inserted) {
+        return NextResponse.json(
+            { error: "Gagal memperoleh data ulasan." },
+            { status: 500 }
+        );
     }
 
     return NextResponse.json(

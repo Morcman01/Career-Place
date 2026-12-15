@@ -9,7 +9,7 @@ import {
 const PROFILE_CV_BUCKET = "profile-cvs";
 const MAX_CV_BYTES = 5 * 1024 * 1024; // 5 MB
 const MAX_REQUEST_BYTES = MAX_CV_BYTES + 1024 * 1024;
-const SIGNED_URL_EXPIRES_IN = 60 * 60; // 1 hour
+const SIGNED_URL_EXPIRES_IN = 5 * 60; // 5 minutes
 
 function sanitizePdfFilename(rawName: string): string {
     const base = rawName.split(/[\\/]/).pop()?.trim() || "CV.pdf";

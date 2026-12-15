@@ -37,12 +37,18 @@ export type GuardFailure = {
     error: string;
 };
 
-function parseRole(raw: unknown): UserRole {
-    if (raw === "admin" || raw === "moderator") return raw;
-    return "user";
+const ACCOUNT_STATUS_UNAVAILABLE =
+    "Status akun belum dapat diverifikasi. Silakan coba lagi.";
+
+function parseRole(raw: unknown): UserRole | null {
+    if (raw === "user" || raw === "admin" || raw === "moderator") {
+        return raw;
+    }
+
+    return null;
 }
 
-function parseModerationStatus(raw: unknown): ModerationStatus {
+function parseModerationStatus(raw: unknown): ModerationStatus | null {
     if (
         raw === "active" ||
         raw === "pending_review" ||
@@ -51,14 +57,10 @@ function parseModerationStatus(raw: unknown): ModerationStatus {
     ) {
         return raw;
     }
-    return "active";
+
+    return null;
 }
 
-/**
- * Reads role and moderation_status directly from public.profiles in DB
- * (never trusts client-side claims). Gracefully falls back if migration
- * columns are not yet applied.
- */
 export async function getCurrentUserModerationState(
     supabase: SupabaseClient,
     userId: string
@@ -69,26 +71,23 @@ export async function getCurrentUserModerationState(
         .eq("id", userId)
         .maybeSingle();
 
-    if (error) {
-        if (error.code !== "42703" && error.code !== "PGRST204") {
-            console.warn(
-                "[rbac] getCurrentUserModerationState failed:",
-                error.message
-            );
-        }
-        return {
-            role: "user",
-            moderationStatus: "active",
-            banReason: null,
-            bannedAt: null,
-        };
+    if (error || !data) {
+        console.warn("[rbac] Account status unavailable.");
+        throw new Error(ACCOUNT_STATUS_UNAVAILABLE);
+    }
+
+    const role = parseRole(data.role);
+    const moderationStatus = parseModerationStatus(data.moderation_status);
+
+    if (role === null || moderationStatus === null) {
+        throw new Error(ACCOUNT_STATUS_UNAVAILABLE);
     }
 
     return {
-        role: parseRole(data?.role),
-        moderationStatus: parseModerationStatus(data?.moderation_status),
-        banReason: typeof data?.ban_reason === "string" ? data.ban_reason : null,
-        bannedAt: typeof data?.banned_at === "string" ? data.banned_at : null,
+        role,
+        moderationStatus,
+        banReason: typeof data.ban_reason === "string" ? data.ban_reason : null,
+        bannedAt: typeof data.banned_at === "string" ? data.banned_at : null,
     };
 }
 
@@ -99,6 +98,30 @@ export async function isUserBanned(
     const state = await getCurrentUserModerationState(supabase, userId);
     return state.moderationStatus === "removed";
 }
+
+export async function getAccountAccessFailure(
+    supabase: SupabaseClient,
+    userId: string
+): Promise<GuardFailure | null> {
+    try {
+        if (await isUserBanned(supabase, userId)) {
+            return {
+                ok: false,
+                status: 403,
+                error: "Akunmu sedang diblokir.",
+            };
+        }
+
+        return null;
+    } catch {
+        return {
+            ok: false,
+            status: 503,
+            error: ACCOUNT_STATUS_UNAVAILABLE,
+        };
+    }
+}
+
 
 /**
  * Verifies the current session and requires role IN ('admin', 'moderator') from DB.
@@ -129,7 +152,22 @@ export async function requireAdminOrModerator(options?: {
         };
     }
 
-    const state = await getCurrentUserModerationState(supabase, user.id);
+    const state = await getCurrentUserModerationState(
+        supabase,
+        user.id
+    ).catch(() => null);
+
+    if (!state) {
+        if (options?.redirectOnFail) {
+            throw new Error(ACCOUNT_STATUS_UNAVAILABLE);
+        }
+
+        return {
+            ok: false,
+            status: 503,
+            error: ACCOUNT_STATUS_UNAVAILABLE,
+        };
+    }
 
     if (state.moderationStatus === "removed") {
         if (options?.redirectOnFail) {

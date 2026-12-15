@@ -1,9 +1,14 @@
+
 import { NextResponse } from "next/server";
 import { createClient } from "@/app/lib/supabase/server";
 import { getAuthenticatedUser } from "@/app/lib/supabase/auth";
+import { getAccountAccessFailure } from "@/app/lib/auth/require-admin";
 import { isValidUuid } from "@/app/lib/validation/common";
 import type { PublicProfileSummary } from "@/app/lib/dashboard/types";
-import type { ChatConversationItem, ChatJobSummary } from "@/app/lib/chat/types";
+import type {
+    ChatConversationItem,
+    ChatJobSummary,
+} from "@/app/lib/chat/types";
 
 const MAX_MESSAGE_LENGTH = 1000;
 
@@ -39,6 +44,29 @@ export async function GET() {
         );
     }
 
+    // Prevent banned users from accessing chat.
+    const accountFailure = await getAccountAccessFailure(supabase, user.id);
+
+    if (accountFailure?.status === 503) {
+        return NextResponse.json(
+            {
+                error: accountFailure.error,
+                code: "ACCOUNT_STATUS_UNAVAILABLE",
+            },
+            { status: 503 }
+        );
+    }
+
+    if (accountFailure) {
+        return NextResponse.json(
+            {
+                error: "Akunmu sedang diblokir dan tidak dapat menggunakan fitur chat.",
+                code: "USER_BANNED",
+            },
+            { status: 403 }
+        );
+    }
+
     const { data: rawConversations, error: convError } = await supabase
         .from("chat_conversations")
         .select("id, job_id, employer_id, applicant_id, updated_at")
@@ -53,6 +81,7 @@ export async function GET() {
                 migrationRequired: true,
             });
         }
+
         return NextResponse.json(
             { error: "Gagal memuat daftar percakapan." },
             { status: 500 }
@@ -60,6 +89,7 @@ export async function GET() {
     }
 
     const rows = (rawConversations ?? []) as RawConversationRow[];
+
     if (rows.length === 0) {
         return NextResponse.json({
             conversations: [],
@@ -68,11 +98,17 @@ export async function GET() {
     }
 
     const conversationIds = rows.map((row) => row.id);
-    const jobIds = Array.from(new Set(rows.map((row) => row.job_id)));
+
+    const jobIds = Array.from(
+        new Set(rows.map((row) => row.job_id))
+    );
+
     const otherUserIds = Array.from(
         new Set(
             rows.map((row) =>
-                row.employer_id === user.id ? row.applicant_id : row.employer_id
+                row.employer_id === user.id
+                    ? row.applicant_id
+                    : row.employer_id
             )
         )
     );
@@ -82,34 +118,45 @@ export async function GET() {
             .from("job_listings")
             .select("id, title, status")
             .in("id", jobIds),
+
         supabase
-            .from("profiles")
+            .from("public_profiles")
             .select("id, username, full_name, avatar_url, city")
             .in("id", otherUserIds),
+
         supabase
             .from("chat_messages")
-            .select("id, conversation_id, sender_id, content, is_read, created_at")
+            .select(
+                "id, conversation_id, sender_id, content, is_read, created_at"
+            )
             .in("conversation_id", conversationIds)
             .order("created_at", { ascending: false }),
     ]);
 
     const jobMap = new Map<string, ChatJobSummary>();
+
     for (const job of (jobsRes.data ?? []) as ChatJobSummary[]) {
         jobMap.set(job.id, job);
     }
 
     const profileMap = new Map<string, PublicProfileSummary>();
-    for (const profile of (profilesRes.data ?? []) as PublicProfileSummary[]) {
+
+    for (const profile of (
+        profilesRes.data ?? []
+    ) as PublicProfileSummary[]) {
         profileMap.set(profile.id, profile);
     }
 
     const lastMessageMap = new Map<string, RawMessageRow>();
     const unreadCountMap = new Map<string, number>();
 
-    for (const msg of (messagesRes.data ?? []) as RawMessageRow[]) {
+    for (const msg of (
+        messagesRes.data ?? []
+    ) as RawMessageRow[]) {
         if (!lastMessageMap.has(msg.conversation_id)) {
             lastMessageMap.set(msg.conversation_id, msg);
         }
+
         if (msg.sender_id !== user.id && !msg.is_read) {
             unreadCountMap.set(
                 msg.conversation_id,
@@ -120,7 +167,11 @@ export async function GET() {
 
     const conversations: ChatConversationItem[] = rows.map((row) => {
         const isEmployer = row.employer_id === user.id;
-        const otherId = isEmployer ? row.applicant_id : row.employer_id;
+
+        const otherId = isEmployer
+            ? row.applicant_id
+            : row.employer_id;
+
         const lastMsg = lastMessageMap.get(row.id);
 
         return {
@@ -129,6 +180,7 @@ export async function GET() {
             job: jobMap.get(row.job_id) ?? null,
             otherUser: profileMap.get(otherId) ?? null,
             role: isEmployer ? "employer" : "applicant",
+
             lastMessage: lastMsg
                 ? {
                       content: lastMsg.content,
@@ -136,6 +188,7 @@ export async function GET() {
                       createdAt: lastMsg.created_at,
                   }
                 : null,
+
             unreadCount: unreadCountMap.get(row.id) ?? 0,
             updatedAt: row.updated_at,
         };
@@ -158,8 +211,32 @@ export async function POST(request: Request) {
         );
     }
 
+    // Prevent banned users from creating conversations.
+    const accountFailure = await getAccountAccessFailure(supabase, user.id);
+
+    if (accountFailure?.status === 503) {
+        return NextResponse.json(
+            {
+                error: accountFailure.error,
+                code: "ACCOUNT_STATUS_UNAVAILABLE",
+            },
+            { status: 503 }
+        );
+    }
+
+    if (accountFailure) {
+        return NextResponse.json(
+            {
+                error: "Akunmu sedang diblokir dan tidak dapat menggunakan fitur chat.",
+                code: "USER_BANNED",
+            },
+            { status: 403 }
+        );
+    }
+
     const body = await request.json().catch(() => null);
-    if (!body || typeof body !== "object") {
+
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
         return NextResponse.json(
             { error: "Format permintaan tidak valid." },
             { status: 400 }
@@ -167,6 +244,7 @@ export async function POST(request: Request) {
     }
 
     const jobId = body.job_id;
+
     if (!isValidUuid(jobId)) {
         return NextResponse.json(
             { error: "Lowongan tidak valid." },
@@ -174,10 +252,16 @@ export async function POST(request: Request) {
         );
     }
 
-    const rawMessage = typeof body.message === "string" ? body.message.trim() : "";
+    const rawMessage =
+        typeof body.message === "string"
+            ? body.message.trim()
+            : "";
+
     if (rawMessage.length > MAX_MESSAGE_LENGTH) {
         return NextResponse.json(
-            { error: `Pesan maksimal ${MAX_MESSAGE_LENGTH} karakter.` },
+            {
+                error: `Pesan maksimal ${MAX_MESSAGE_LENGTH} karakter.`,
+            },
             { status: 400 }
         );
     }
@@ -197,7 +281,9 @@ export async function POST(request: Request) {
 
     if (job.employer_id === user.id) {
         return NextResponse.json(
-            { error: "Kamu tidak bisa memulai chat ke lowongan milikmu sendiri." },
+            {
+                error: "Kamu tidak bisa memulai chat ke lowongan milikmu sendiri.",
+            },
             { status: 403 }
         );
     }
@@ -212,10 +298,13 @@ export async function POST(request: Request) {
     if (findError) {
         if (isMissingTableError(findError.code)) {
             return NextResponse.json(
-                { error: "Tabel chat belum dibuat di database Supabase." },
+                {
+                    error: "Tabel chat belum dibuat di database Supabase.",
+                },
                 { status: 503 }
             );
         }
+
         return NextResponse.json(
             { error: "Gagal membuka percakapan." },
             { status: 500 }
@@ -243,11 +332,15 @@ export async function POST(request: Request) {
                     .eq("job_id", job.id)
                     .eq("applicant_id", user.id)
                     .maybeSingle();
+
                 conversationId = retry?.id ?? "";
             }
+
             if (!conversationId) {
                 return NextResponse.json(
-                    { error: "Gagal membuat percakapan baru." },
+                    {
+                        error: "Gagal membuat percakapan baru.",
+                    },
                     { status: 500 }
                 );
             }
@@ -257,6 +350,7 @@ export async function POST(request: Request) {
     }
 
     let createdMessage = null;
+
     if (rawMessage) {
         const { data: msgData, error: msgError } = await supabase
             .from("chat_messages")
@@ -265,12 +359,16 @@ export async function POST(request: Request) {
                 sender_id: user.id,
                 content: rawMessage,
             })
-            .select("id, conversation_id, sender_id, content, is_read, created_at")
+            .select(
+                "id, conversation_id, sender_id, content, is_read, created_at"
+            )
             .single();
 
         if (msgError || !msgData) {
             return NextResponse.json(
-                { error: "Percakapan dibuat, tetapi pesan gagal dikirim." },
+                {
+                    error: "Percakapan dibuat, tetapi pesan gagal dikirim.",
+                },
                 { status: 500 }
             );
         }
