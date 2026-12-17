@@ -35,9 +35,15 @@ function isMissingTableError(code?: string): boolean {
 
 export async function GET() {
     const supabase = await createClient();
-    const { user } = await getAuthenticatedUser(supabase);
+    const { user, transientError } = await getAuthenticatedUser(supabase);
 
     if (!user) {
+        if (transientError) {
+            return NextResponse.json(
+                { error: "Koneksi ke server autentikasi terganggu. Coba muat ulang." },
+                { status: 503 }
+            );
+        }
         return NextResponse.json(
             { error: "Kamu harus login terlebih dahulu." },
             { status: 401 }
@@ -71,7 +77,8 @@ export async function GET() {
         .from("chat_conversations")
         .select("id, job_id, employer_id, applicant_id, updated_at")
         .or(`employer_id.eq.${user.id},applicant_id.eq.${user.id}`)
-        .order("updated_at", { ascending: false });
+        .order("updated_at", { ascending: false })
+        .limit(100);
 
     if (convError) {
         if (isMissingTableError(convError.code)) {
@@ -202,9 +209,15 @@ export async function GET() {
 
 export async function POST(request: Request) {
     const supabase = await createClient();
-    const { user } = await getAuthenticatedUser(supabase);
+    const { user, transientError } = await getAuthenticatedUser(supabase);
 
     if (!user) {
+        if (transientError) {
+            return NextResponse.json(
+                { error: "Koneksi ke server autentikasi terganggu. Coba muat ulang." },
+                { status: 503 }
+            );
+        }
         return NextResponse.json(
             { error: "Kamu harus login terlebih dahulu." },
             { status: 401 }
@@ -252,6 +265,17 @@ export async function POST(request: Request) {
         );
     }
 
+    if (
+        body.message !== undefined &&
+        body.message !== null &&
+        typeof body.message !== "string"
+    ) {
+        return NextResponse.json(
+            { error: "Format pesan tidak valid." },
+            { status: 400 }
+        );
+    }
+
     const rawMessage =
         typeof body.message === "string"
             ? body.message.trim()
@@ -272,7 +296,14 @@ export async function POST(request: Request) {
         .eq("id", jobId)
         .maybeSingle();
 
-    if (jobError || !job) {
+    if (jobError) {
+        return NextResponse.json(
+            { error: "Gagal memverifikasi data lowongan." },
+            { status: 500 }
+        );
+    }
+
+    if (!job) {
         return NextResponse.json(
             { error: "Lowongan tidak ditemukan." },
             { status: 404 }
@@ -337,6 +368,14 @@ export async function POST(request: Request) {
             }
 
             if (!conversationId) {
+                if (createError?.code === "42501") {
+                    return NextResponse.json(
+                        {
+                            error: "Kamu tidak memiliki izin untuk membuat percakapan ini.",
+                        },
+                        { status: 403 }
+                    );
+                }
                 return NextResponse.json(
                     {
                         error: "Gagal membuat percakapan baru.",

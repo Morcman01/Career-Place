@@ -1,13 +1,24 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+    formatRupiah,
     formatSalaryRange,
     formatShortDate,
 } from "@/app/lib/format";
 import { getJobTypeLabel } from "@/app/lib/jobs/constants";
+import type {
+    JobPaymentItem,
+    PaymentsListResponse,
+    SyncPaymentResponse,
+} from "@/app/lib/payments/types";
+import {
+    buildPaymentsByApplication,
+    getPaymentMethodLabel,
+    getPaymentStatusBadge,
+} from "@/app/lib/payments/ui";
 
 type ApplicationStatus =
     | "pending"
@@ -374,6 +385,8 @@ export default function MyApplicationsSection() {
     const [actionError, setActionError] = useState("");
     const [success, setSuccess] = useState("");
     const [busyId, setBusyId] = useState<string | null>(null);
+    const [payments, setPayments] = useState<JobPaymentItem[]>([]);
+    const [syncingOrderId, setSyncingOrderId] = useState<string | null>(null);
 
     // Lamaran yang sedang dikonfirmasi.
 
@@ -382,6 +395,10 @@ export default function MyApplicationsSection() {
 
     const requestKey = `${filter}:${reloadCounter}`;
     const loading = loadedKey !== requestKey;
+    const paymentsByApp = useMemo(
+        () => buildPaymentsByApplication(payments),
+        [payments]
+    );
 
     // =================================================
     // 1. Mengambil daftar lamaran
@@ -440,6 +457,105 @@ export default function MyApplicationsSection() {
 
         return () => controller.abort();
     }, [filter, requestKey, router]);
+
+    useEffect(() => {
+        const controller = new AbortController();
+
+        fetch("/api/payments?role=worker", {
+            signal: controller.signal,
+            cache: "no-store",
+        })
+            .then(async (res) => {
+                if (!res.ok) return;
+
+                const data = (await res
+                    .json()
+                    .catch(() => null)) as PaymentsListResponse | null;
+
+                if (!data || controller.signal.aborted) return;
+
+                setPayments(
+                    Array.isArray(data.payments) ? data.payments : []
+                );
+            })
+            .catch(() => {
+                // Abaikan agar daftar lamaran tetap tampil normal
+            });
+
+        return () => controller.abort();
+    }, [reloadCounter]);
+
+    async function handleSyncPayment(orderId: string) {
+        if (syncingOrderId) return;
+
+        setSyncingOrderId(orderId);
+        setActionError("");
+        setSuccess("");
+
+        try {
+            const res = await fetch("/api/payments/sync", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({ orderId }),
+            });
+
+            if (res.status === 401) {
+                router.replace("/login");
+                return;
+            }
+
+            const data = (await res.json().catch(() => ({}))) as Partial<
+                SyncPaymentResponse
+            > & { error?: string };
+
+            if (!res.ok || !data.payment) {
+                setActionError(
+                    data.error ?? "Gagal memperbarui status pembayaran."
+                );
+                return;
+            }
+
+            const updated = data.payment;
+            setPayments((prev) => {
+                const exists = prev.some((item) => item.id === updated.id);
+                if (!exists) return [updated, ...prev];
+                return prev.map((item) =>
+                    item.id === updated.id ? updated : item
+                );
+            });
+
+            if (updated.status === "paid") {
+                setSuccess(
+                    `Status pembayaran diperbarui: upah ${formatRupiah(updated.amount)} sudah lunas.`
+                );
+            } else if (
+                updated.status === "failed" ||
+                updated.status === "expired"
+            ) {
+                const statusBadge = getPaymentStatusBadge(updated.status);
+                setActionError(
+                    `Status pembayaran diperbarui: ${statusBadge.label}.`
+                );
+            } else if (!data.synced) {
+                setSuccess(
+                    "Pembayaran masih menunggu penyelesaian dari pemberi kerja."
+                );
+            } else {
+                const statusBadge = getPaymentStatusBadge(updated.status);
+                setSuccess(
+                    `Status pembayaran diperbarui: ${statusBadge.label}.`
+                );
+            }
+        } catch {
+            setActionError(
+                "Terjadi kesalahan jaringan saat memperbarui status pembayaran."
+            );
+        } finally {
+            setSyncingOrderId(null);
+        }
+    }
 
     // =================================================
     // 2. Membuka modal pembatalan
@@ -658,6 +774,21 @@ export default function MyApplicationsSection() {
                         const isBusy =
                             busyId === application.id;
 
+                        const payment =
+                            paymentsByApp[application.id] ?? null;
+
+                        const paymentBadge = getPaymentStatusBadge(
+                            payment?.status
+                        );
+
+                        const paymentMethodLabel = getPaymentMethodLabel(
+                            payment?.paymentType
+                        );
+
+                        const isSyncingThisPayment =
+                            payment !== null &&
+                            syncingOrderId === payment.orderId;
+
                         return (
                             <article
                                 key={application.id}
@@ -759,6 +890,87 @@ export default function MyApplicationsSection() {
                                     <p className="mt-3 rounded-lg border border-[#E7E2DE] p-3 text-sm text-[#52525B]">
                                         {application.message}
                                     </p>
+                                )}
+
+                                {application.status === "accepted" && (
+                                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E7E2DE] bg-[#FAF8F6] px-3.5 py-3">
+                                        <div className="space-y-1">
+                                            <p className="text-[11px] font-medium text-[#71717A]">
+                                                Pembayaran Upah
+                                            </p>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                {payment?.status === "paid" ? (
+                                                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                                                        Upah Lunas ·{" "}
+                                                        {formatRupiah(
+                                                            payment.amount
+                                                        )}
+                                                    </span>
+                                                ) : (
+                                                    <span
+                                                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${paymentBadge.className}`}
+                                                    >
+                                                        {paymentBadge.label}
+                                                    </span>
+                                                )}
+
+                                                {payment &&
+                                                    payment.status !==
+                                                        "paid" && (
+                                                        <span className="text-xs font-semibold text-[#18181B]">
+                                                            {formatRupiah(
+                                                                payment.amount
+                                                            )}
+                                                        </span>
+                                                    )}
+                                            </div>
+
+                                            {payment?.status === "paid" ? (
+                                                <p className="text-xs text-[#52525B]">
+                                                    {[
+                                                        paymentMethodLabel,
+                                                        formatShortDate(
+                                                            payment.paidAt ??
+                                                                payment.updatedAt
+                                                        ),
+                                                    ]
+                                                        .filter(Boolean)
+                                                        .join(" · ")}
+                                                    {payment.note
+                                                        ? ` — ${payment.note}`
+                                                        : ""}
+                                                </p>
+                                            ) : payment?.note ? (
+                                                <p className="text-xs text-[#71717A]">
+                                                    {payment.note}
+                                                </p>
+                                            ) : !payment ? (
+                                                <p className="text-xs text-[#71717A]">
+                                                    Menunggu pemberi kerja
+                                                    memproses pembayaran upah.
+                                                </p>
+                                            ) : null}
+                                        </div>
+
+                                        {payment?.status === "pending" && (
+                                            <button
+                                                type="button"
+                                                disabled={
+                                                    syncingOrderId !== null
+                                                }
+                                                onClick={() => {
+                                                    void handleSyncPayment(
+                                                        payment.orderId
+                                                    );
+                                                }}
+                                                className="rounded-lg border border-[#D6CFC9] bg-white px-3 py-1.5 text-xs font-medium text-[#52525B] hover:bg-[#FAF9F7] disabled:opacity-60"
+                                            >
+                                                {isSyncingThisPayment
+                                                    ? "Memeriksa..."
+                                                    : "Perbarui Status"}
+                                            </button>
+                                        )}
+                                    </div>
                                 )}
 
                                 {/* Peringatan kesempatan terakhir */}

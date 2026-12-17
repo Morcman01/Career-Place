@@ -13,6 +13,10 @@ import type {
 
 const MAX_MESSAGE_LENGTH = 1000;
 
+function isMissingTableError(code?: string): boolean {
+    return code === "42P01" || code === "PGRST205";
+}
+
 type RawMessageRow = {
     id: string;
     conversation_id: string;
@@ -36,9 +40,15 @@ export async function GET(
     }
 
     const supabase = await createClient();
-    const { user } = await getAuthenticatedUser(supabase);
+    const { user, transientError } = await getAuthenticatedUser(supabase);
 
     if (!user) {
+        if (transientError) {
+            return NextResponse.json(
+                { error: "Koneksi ke server autentikasi terganggu. Coba muat ulang." },
+                { status: 503 }
+            );
+        }
         return NextResponse.json(
             { error: "Kamu harus login terlebih dahulu." },
             { status: 401 }
@@ -74,7 +84,20 @@ export async function GET(
         .eq("id", conversationId)
         .maybeSingle();
 
-    if (convError || !conversation) {
+    if (convError) {
+        if (isMissingTableError(convError.code)) {
+            return NextResponse.json(
+                { error: "Tabel chat belum dibuat di database Supabase." },
+                { status: 503 }
+            );
+        }
+        return NextResponse.json(
+            { error: "Gagal memuat percakapan." },
+            { status: 500 }
+        );
+    }
+
+    if (!conversation) {
         return NextResponse.json(
             { error: "Percakapan tidak ditemukan." },
             { status: 404 }
@@ -197,9 +220,15 @@ export async function POST(
     }
 
     const supabase = await createClient();
-    const { user } = await getAuthenticatedUser(supabase);
+    const { user, transientError } = await getAuthenticatedUser(supabase);
 
     if (!user) {
+        if (transientError) {
+            return NextResponse.json(
+                { error: "Koneksi ke server autentikasi terganggu. Coba muat ulang." },
+                { status: 503 }
+            );
+        }
         return NextResponse.json(
             { error: "Kamu harus login terlebih dahulu." },
             { status: 401 }
@@ -231,7 +260,7 @@ export async function POST(
 
     const body = await request.json().catch(() => null);
 
-    if (!body || typeof body !== "object") {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
         return NextResponse.json(
             { error: "Format pesan tidak valid." },
             { status: 400 }
@@ -265,7 +294,20 @@ export async function POST(
         .eq("id", conversationId)
         .maybeSingle();
 
-    if (convError || !conversation) {
+    if (convError) {
+        if (isMissingTableError(convError.code)) {
+            return NextResponse.json(
+                { error: "Tabel chat belum dibuat di database Supabase." },
+                { status: 503 }
+            );
+        }
+        return NextResponse.json(
+            { error: "Gagal memuat percakapan." },
+            { status: 500 }
+        );
+    }
+
+    if (!conversation) {
         return NextResponse.json(
             { error: "Percakapan tidak ditemukan." },
             { status: 404 }
@@ -295,6 +337,12 @@ export async function POST(
         .single();
 
     if (insertError || !inserted) {
+        if (insertError?.code === "42501") {
+            return NextResponse.json(
+                { error: "Kamu tidak memiliki izin untuk mengirim pesan ini." },
+                { status: 403 }
+            );
+        }
         return NextResponse.json(
             { error: "Gagal mengirim pesan." },
             { status: 500 }
