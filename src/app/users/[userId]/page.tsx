@@ -8,6 +8,7 @@ import {
     resolveUsername,
 } from "@/app/lib/supabase/profile";
 import { getCurrentUserModerationState } from "@/app/lib/auth/require-admin";
+import { getUserSkills } from "@/app/lib/skills/queries";
 import { isValidUuid } from "@/app/lib/validation/common";
 import { formatSalaryRange, formatShortDate } from "@/app/lib/format";
 import { getJobTypeLabel } from "@/app/lib/jobs/constants";
@@ -85,7 +86,7 @@ export default async function PublicUserProfilePage(props: {
         );
     }
 
-    const [profileRes, jobsRes, reviewsRes] = await Promise.all([
+    const [profileRes, jobsRes, reviewsRes, skillsRes] = await Promise.all([
         supabase
             .from("public_profiles")
             .select("id, username, full_name, avatar_url, city")
@@ -106,6 +107,7 @@ export default async function PublicUserProfilePage(props: {
             .eq("reviewee_id", userId)
             .order("created_at", { ascending: false })
             .limit(20),
+        getUserSkills(supabase, userId),
     ]);
 
     const targetProfile = profileRes.data as PublicProfileSummary | null;
@@ -152,6 +154,7 @@ export default async function PublicUserProfilePage(props: {
     const displayName = getPublicProfileDisplayName(targetProfile);
     const jobs = jobsRes.error ? [] : jobsRes.data ?? [];
     const reviews = reviewsRes.error ? [] : reviewsRes.data ?? [];
+    const skills = skillsRes.skills;
 
     const avgRating =
         reviews.length > 0
@@ -230,6 +233,32 @@ export default async function PublicUserProfilePage(props: {
                             )}
                         </div>
                     </div>
+                </section>
+
+                {/* User Skills */}
+                <section className="rounded-xl border border-[#E7E2DE] bg-white p-6 shadow-sm">
+                    <div className="mb-4 flex items-center justify-between border-b border-[#E7E2DE] pb-3">
+                        <h2 className="text-base font-semibold text-[#18181B]">
+                            Keahlian ({skills.length})
+                        </h2>
+                    </div>
+                    {skills.length === 0 ? (
+                        <p className="text-sm text-[#71717A]">
+                            Pengguna ini belum menambahkan keahlian.
+                        </p>
+                    ) : (
+                        <div className="flex flex-wrap gap-2">
+                            {skills.map((skill) => (
+                                <span
+                                    key={skill.id}
+                                    title={skill.category}
+                                    className="inline-flex items-center rounded-full border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] px-3 py-1 text-xs font-medium text-[#C81E1E]"
+                                >
+                                    {skill.name}
+                                </span>
+                            ))}
+                        </div>
+                    )}
                 </section>
 
                 {/* Active Open Job Listings by this User */}

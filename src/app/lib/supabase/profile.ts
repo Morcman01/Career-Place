@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AuthenticatedUser } from "@/app/lib/supabase/auth";
+import type { SkillItem } from "@/app/lib/skills/constants";
+import { getUserSkills } from "@/app/lib/skills/queries";
 
 export type ProfileCompletionStatus = "completed" | "incomplete" | "error";
 
@@ -25,6 +27,7 @@ export type UserProfileDetails = {
     province: string;
     city: string;
     phone: string;
+    skills: SkillItem[];
 };
 
 export function resolveAvatarUrl(
@@ -224,13 +227,16 @@ export async function getUserProfileDetails(
         phone: string | null;
     } | null = null;
 
-    const primaryRes = await supabase
-        .from("profiles")
-        .select(
-            "username, username_changed_at, full_name, avatar_url, birth_date, gender, province, city, phone"
-        )
-        .eq("id", user.id)
-        .maybeSingle();
+    const [primaryRes, userSkillsRes] = await Promise.all([
+        supabase
+            .from("profiles")
+            .select(
+                "username, username_changed_at, full_name, avatar_url, birth_date, gender, province, city, phone"
+            )
+            .eq("id", user.id)
+            .maybeSingle(),
+        getUserSkills(supabase, user.id),
+    ]);
 
     if (primaryRes.error) {
         if (
@@ -271,6 +277,7 @@ export async function getUserProfileDetails(
             province: data?.province ?? "",
             city: data?.city ?? "",
             phone: data?.phone ?? "",
+            skills: userSkillsRes.skills,
         },
         error: null,
     };

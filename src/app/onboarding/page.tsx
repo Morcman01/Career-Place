@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Antennae from "@/app/components/Antennae";
 import BrandLogo from "@/app/components/BrandLogo";
+import SkillPicker from "@/app/components/SkillPicker";
+import type { SkillItem } from "@/app/lib/skills/constants";
 import { validateOnboardingProfileInput } from "@/app/lib/validation/profile";
 
 export default function OnboardingPage() {
@@ -15,6 +17,9 @@ export default function OnboardingPage() {
     const [province, setProvince] = useState("");
     const [city, setCity] = useState("");
     const [phone, setPhone] = useState("");
+    const [skillsCatalog, setSkillsCatalog] = useState<SkillItem[]>([]);
+    const [selectedSkillIds, setSelectedSkillIds] = useState<number[]>([]);
+    const [loadingSkills, setLoadingSkills] = useState(true);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [formError, setFormError] = useState("");
     const [loading, setLoading] = useState(false);
@@ -27,8 +32,23 @@ export default function OnboardingPage() {
                 if (typeof data?.fullName === "string" && data.fullName) {
                     setFullName((prev) => prev || data.fullName);
                 }
+                if (Array.isArray(data?.skillsCatalog)) {
+                    setSkillsCatalog(data.skillsCatalog as SkillItem[]);
+                }
+                if (Array.isArray(data?.selectedSkillIds)) {
+                    setSelectedSkillIds(
+                        (data.selectedSkillIds as unknown[]).filter(
+                            (id): id is number => typeof id === "number"
+                        )
+                    );
+                }
             })
-            .catch(() => {});
+            .catch(() => {})
+            .finally(() => {
+                if (!controller.signal.aborted) {
+                    setLoadingSkills(false);
+                }
+            });
         return () => controller.abort();
     }, []);
 
@@ -43,6 +63,7 @@ export default function OnboardingPage() {
             province,
             city,
             phone,
+            skillIds: selectedSkillIds,
         });
         if (!validation.ok) {
             setErrors(validation.fieldErrors);
@@ -211,6 +232,23 @@ export default function OnboardingPage() {
                             {errors.phone && (
                                 <p className="field-error">{errors.phone}</p>
                             )}
+                        </div>
+
+                        <div className="field-group">
+                            <span className="text-[13.5px] font-semibold text-[#18181B]">
+                                Keahlian / Skill{" "}
+                                <span className="font-normal text-[#71717A]">
+                                    (Opsional, maks. 5)
+                                </span>
+                            </span>
+                            <SkillPicker
+                                catalog={skillsCatalog}
+                                selectedIds={selectedSkillIds}
+                                onChange={setSelectedSkillIds}
+                                disabled={loading}
+                                loading={loadingSkills}
+                                error={errors.skillIds}
+                            />
                         </div>
 
                         {formError && (
