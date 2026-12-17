@@ -1,11 +1,15 @@
 // src/app/lib/jobs/recommendation.ts
 
+import type { SkillItem } from "@/app/lib/skills/constants";
+import { calculateSkillMatch } from "@/app/lib/skills/matching";
+
 export const RECOMMENDATION_WEIGHTS = {
-    category: 0.4,
-    location: 0.3,
-    jobType: 0.15,
-    freshness: 0.1,
-    urgency: 0.05,
+    skills: 0.3,
+    category: 0.25,
+    location: 0.25,
+    jobType: 0.1,
+    freshness: 0.06,
+    urgency: 0.04,
 } as const;
 
 const EARTH_RADIUS_KM = 6371;
@@ -22,6 +26,12 @@ export type RecommendationLocation = {
 
 export type RecommendationCandidate =
     RecommendationLocation & {
+        title?: string | null;
+        description?: string | null;
+        category?: {
+            name?: string | null;
+            slug?: string | null;
+        } | null;
         category_id: number | null;
         job_type: string;
         created_at: string;
@@ -36,6 +46,7 @@ export type RecommendationHistoryItem = {
 
 export type RecommendationContext = {
     location: RecommendationLocation;
+    skills: SkillItem[];
     categoryPreferences: Map<number, number>;
     jobTypePreferences: Map<string, number>;
     totalCategoryHistory: number;
@@ -45,8 +56,10 @@ export type RecommendationContext = {
 export type RecommendationResult = {
     score: number;
     reasons: string[];
+    matchedSkills: string[];
     distanceKm: number | null;
     breakdown: {
+        skills: number | null;
         category: number | null;
         location: number | null;
         jobType: number | null;
@@ -119,7 +132,8 @@ export function haversineDistance(
 
 export function buildRecommendationContext(
     location: RecommendationLocation,
-    history: RecommendationHistoryItem[]
+    history: RecommendationHistoryItem[],
+    skills: SkillItem[] = []
 ): RecommendationContext {
     const categoryPreferences =
         new Map<number, number>();
@@ -172,6 +186,7 @@ export function buildRecommendationContext(
 
     return {
         location,
+        skills,
         categoryPreferences,
         jobTypePreferences,
         totalCategoryHistory,
@@ -272,6 +287,30 @@ export function calculateRecommendation(
 
     let weightedScore = 0;
     let availableWeight = 0;
+
+    // -----------------------------
+    // Skill Similarity
+    // -----------------------------
+
+    const skillMatch = calculateSkillMatch(
+        context.skills,
+        job
+    );
+
+    const skillsScore =
+        skillMatch !== null ? skillMatch.similarity : null;
+
+    if (skillsScore !== null) {
+        weightedScore +=
+            skillsScore * RECOMMENDATION_WEIGHTS.skills;
+
+        availableWeight +=
+            RECOMMENDATION_WEIGHTS.skills;
+
+        if (skillMatch?.reason) {
+            reasons.push(skillMatch.reason);
+        }
+    }
 
     // -----------------------------
     // Category Similarity
@@ -417,8 +456,10 @@ export function calculateRecommendation(
     return {
         score,
         reasons,
+        matchedSkills: skillMatch?.matchedSkills ?? [],
         distanceKm: locationResult.distanceKm,
         breakdown: {
+            skills: skillsScore,
             category,
             location,
             jobType,

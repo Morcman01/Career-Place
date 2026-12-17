@@ -727,8 +727,9 @@ export default function HomeJobFeed({
 
             <p>
                 CareerPlace menyusun rekomendasi berdasarkan
-                riwayat lamaran, kategori pekerjaan, tipe
-                pekerjaan, domisili, dan kebaruan lowongan.
+                keahlian (skill) di profilmu, riwayat lamaran,
+                kategori pekerjaan, tipe pekerjaan, domisili,
+                dan kebaruan lowongan.
             </p>
 
             <span>

@@ -14,6 +14,7 @@ import {
     resolveUsername,
 } from "@/app/lib/supabase/profile";
 import { getJobCategories } from "@/app/lib/jobs/categories";
+import { getUserSkills } from "@/app/lib/skills/queries";
 import {
     calculateDistanceKm,
     getBoundingBox,
@@ -694,6 +695,9 @@ export async function queryJobsFeed(
 
         const HISTORY_PAGE_SIZE = 200;
 
+        // Fetch user's profile skills in parallel with application history.
+        const userSkillsPromise = getUserSkills(supabase, user.id);
+
         // Fetch only applications belonging to
         // the currently authenticated user.
 
@@ -821,6 +825,8 @@ export async function queryJobsFeed(
         // Build recommendation context
         // ---------------------------------------------
 
+        const userSkillsResult = await userSkillsPromise;
+
         const context = buildRecommendationContext(
             {
                 city:
@@ -835,7 +841,8 @@ export async function queryJobsFeed(
                 longitude:
                     finalUserProfile?.longitude ?? null,
             },
-            history
+            history,
+            userSkillsResult.skills
         );
 
         // ---------------------------------------------
