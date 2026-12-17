@@ -14,9 +14,14 @@ export async function GET() {
     const auth = await requireAuthenticatedUser(supabase);
     if (auth.response) return auth.response;
 
-    const [catalogRes, userSkillsRes] = await Promise.all([
+    const [catalogRes, userSkillsRes, bioRes] = await Promise.all([
         getSkillsCatalog(supabase),
         getUserSkills(supabase, auth.user.id),
+        supabase
+            .from("profiles")
+            .select("bio")
+            .eq("id", auth.user.id)
+            .maybeSingle(),
     ]);
 
     const googleName =
@@ -26,6 +31,10 @@ export async function GET() {
 
     return NextResponse.json({
         fullName: typeof googleName === "string" ? googleName.trim() : "",
+        bio:
+            !bioRes.error && typeof bioRes.data?.bio === "string"
+                ? bioRes.data.bio
+                : "",
         skillsCatalog: catalogRes.skills,
         selectedSkillIds: userSkillsRes.skills.map((s) => s.id),
     });
@@ -46,27 +55,60 @@ export async function POST(request: Request) {
         );
     }
 
-    const { fullName, birthDate, gender, province, city, phone, skillIds } =
+    const { fullName, birthDate, gender, province, city, phone, bio, skillIds } =
         validation.data;
 
     const supabase = await createClient();
     const auth = await requireAuthenticatedUser(supabase);
     if (auth.response) return auth.response;
 
-    const { data, error } = await supabase
+    const profileUpdatePayload: Record<string, string | null> = {
+        full_name: fullName,
+        birth_date: birthDate,
+        gender,
+        province,
+        city,
+        phone,
+    };
+    if (bio !== undefined) {
+        profileUpdatePayload.bio = bio ? bio : null;
+    }
+
+    let { data, error } = await supabase
         .from("profiles")
-        .update({
-            full_name: fullName,
-            birth_date: birthDate,
-            gender,
-            province,
-            city,
-            phone,
-        })
+        .update(profileUpdatePayload)
         .eq("id", auth.user.id)
         .select("id");
 
+    // If bio column migration is not yet applied and bio is empty, retry without bio
+    if (
+        error &&
+        (error.code === "42703" || error.code === "PGRST204") &&
+        "bio" in profileUpdatePayload &&
+        !bio
+    ) {
+        delete profileUpdatePayload.bio;
+        const retryRes = await supabase
+            .from("profiles")
+            .update(profileUpdatePayload)
+            .eq("id", auth.user.id)
+            .select("id");
+        data = retryRes.data;
+        error = retryRes.error;
+    }
+
     if (error) {
+        if (error.code === "42703" || error.code === "PGRST204") {
+            return NextResponse.json(
+                {
+                    error: "Fitur biodata belum aktif di database. Jalankan migration user_bio terlebih dahulu.",
+                    fieldErrors: {
+                        bio: "Kolom biodata belum tersedia di database.",
+                    },
+                },
+                { status: 503 }
+            );
+        }
         console.warn("[profile/onboarding] POST failed:", error.message);
         return NextResponse.json(
             { error: "Gagal menyimpan data profil." },

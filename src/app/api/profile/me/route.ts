@@ -53,19 +53,24 @@ export async function PATCH(request: Request) {
     const auth = await requireAuthenticatedUser(supabase);
     if (auth.response) return auth.response;
 
-    const { fullName, birthDate, gender, province, city, phone } =
+    const { fullName, birthDate, gender, province, city, phone, bio } =
         validation.data;
+
+    const updatePayload: Record<string, string | null> = {
+        full_name: fullName,
+        birth_date: birthDate,
+        gender,
+        province,
+        city,
+        phone,
+    };
+    if (bio !== undefined) {
+        updatePayload.bio = bio ? bio : null;
+    }
 
     const { data, error } = await supabase
         .from("profiles")
-        .update({
-            full_name: fullName,
-            birth_date: birthDate,
-            gender,
-            province,
-            city,
-            phone,
-        })
+        .update(updatePayload)
         .eq("id", auth.user.id)
         .select("id");
 

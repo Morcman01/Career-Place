@@ -6,6 +6,7 @@ export type PublicProfileSummary = {
     full_name: string | null;
     avatar_url: string | null;
     city: string | null;
+    bio?: string | null;
 };
 
 export type PersonalCvInfo = {

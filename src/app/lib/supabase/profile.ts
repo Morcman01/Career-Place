@@ -27,6 +27,7 @@ export type UserProfileDetails = {
     province: string;
     city: string;
     phone: string;
+    bio: string;
     skills: SkillItem[];
 };
 
@@ -225,13 +226,14 @@ export async function getUserProfileDetails(
         province: string | null;
         city: string | null;
         phone: string | null;
+        bio?: string | null;
     } | null = null;
 
     const [primaryRes, userSkillsRes] = await Promise.all([
         supabase
             .from("profiles")
             .select(
-                "username, username_changed_at, full_name, avatar_url, birth_date, gender, province, city, phone"
+                "username, username_changed_at, full_name, avatar_url, birth_date, gender, province, city, phone, bio"
             )
             .eq("id", user.id)
             .maybeSingle(),
@@ -246,14 +248,32 @@ export async function getUserProfileDetails(
             const fallbackRes = await supabase
                 .from("profiles")
                 .select(
-                    "username, full_name, avatar_url, birth_date, gender, province, city, phone"
+                    "username, username_changed_at, full_name, avatar_url, birth_date, gender, province, city, phone"
                 )
                 .eq("id", user.id)
                 .maybeSingle();
             if (fallbackRes.error) {
-                return { profile: null, error: fallbackRes.error.message };
+                if (
+                    fallbackRes.error.code === "42703" ||
+                    fallbackRes.error.code === "PGRST204"
+                ) {
+                    const legacyRes = await supabase
+                        .from("profiles")
+                        .select(
+                            "username, full_name, avatar_url, birth_date, gender, province, city, phone"
+                        )
+                        .eq("id", user.id)
+                        .maybeSingle();
+                    if (legacyRes.error) {
+                        return { profile: null, error: legacyRes.error.message };
+                    }
+                    data = legacyRes.data;
+                } else {
+                    return { profile: null, error: fallbackRes.error.message };
+                }
+            } else {
+                data = fallbackRes.data;
             }
-            data = fallbackRes.data;
         } else {
             return { profile: null, error: primaryRes.error.message };
         }
@@ -277,6 +297,7 @@ export async function getUserProfileDetails(
             province: data?.province ?? "",
             city: data?.city ?? "",
             phone: data?.phone ?? "",
+            bio: data?.bio ?? "",
             skills: userSkillsRes.skills,
         },
         error: null,
