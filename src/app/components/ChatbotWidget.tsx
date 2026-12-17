@@ -5,6 +5,7 @@ import Image from "next/image";
 import {
     getQuickQuestions,
     getWelcomeMessage,
+    MAX_INPUT_LENGTH,
 } from "@/app/lib/chatbot/rules";
 
 type ChatMessage = {
@@ -12,6 +13,7 @@ type ChatMessage = {
     sender: "user" | "bot";
     text: string;
     timestamp: string;
+    isError?: boolean;
 };
 
 function createInitialMessages(): ChatMessage[] {
@@ -38,8 +40,11 @@ export default function ChatbotWidget() {
         createInitialMessages
     );
     const [input, setInput] = useState("");
+    const [inputError, setInputError] = useState("");
     const [loading, setLoading] = useState(false);
     const nextIdRef = useRef(1);
+    const sendingRef = useRef(false);
+    const inputRef = useRef<HTMLInputElement | null>(null);
     const bottomRef = useRef<HTMLDivElement | null>(null);
 
     const quickQuestions = getQuickQuestions();
@@ -51,14 +56,39 @@ export default function ChatbotWidget() {
         }
     }, [messages, loading, open]);
 
+    useEffect(() => {
+        if (!open) return;
+
+        inputRef.current?.focus();
+
+        function handleKeyDown(ev: KeyboardEvent) {
+            if (ev.key === "Escape") {
+                setOpen(false);
+            }
+        }
+
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [open]);
+
     async function sendMessage(rawText: string) {
         const text = rawText.trim();
-        if (!text || loading) return;
+        if (!text || loading || sendingRef.current) return;
 
-        const historyPayload = messages.map((msg) => ({
-            sender: msg.sender,
-            text: msg.text,
-        }));
+        if (text.length > MAX_INPUT_LENGTH) {
+            setInputError(`Pesan maksimal ${MAX_INPUT_LENGTH} karakter.`);
+            return;
+        }
+
+        sendingRef.current = true;
+        setInputError("");
+
+        const historyPayload = messages
+            .filter((msg) => !msg.isError)
+            .map((msg) => ({
+                sender: msg.sender,
+                text: msg.text,
+            }));
 
         const userId = nextIdRef.current;
         nextIdRef.current += 1;
@@ -85,12 +115,15 @@ export default function ChatbotWidget() {
             });
 
             const data = await res.json().catch(() => ({}));
-            const replyText =
-                res.ok && typeof data.reply === "string" && data.reply.trim()
-                    ? data.reply.trim()
-                    : typeof data.error === "string" && data.error
-                      ? data.error
-                      : "Maaf, sedang ada kendala saat memproses pesanmu. Coba kirim ulang sebentar lagi.";
+            const hasValidReply =
+                res.ok && typeof data.reply === "string" && data.reply.trim();
+            const replyText = hasValidReply
+                ? data.reply.trim()
+                : res.status === 401
+                  ? "Sesi loginmu telah berakhir. Silakan masuk kembali untuk melanjutkan konsultasi."
+                  : typeof data.error === "string" && data.error
+                    ? data.error
+                    : "Maaf, sedang ada kendala saat memproses pesanmu. Coba kirim ulang sebentar lagi.";
 
             const botId = nextIdRef.current;
             nextIdRef.current += 1;
@@ -102,6 +135,7 @@ export default function ChatbotWidget() {
                     sender: "bot",
                     text: replyText,
                     timestamp: new Date().toISOString(),
+                    isError: !hasValidReply,
                 },
             ]);
         } catch {
@@ -115,9 +149,11 @@ export default function ChatbotWidget() {
                     sender: "bot",
                     text: "Koneksi sedang bermasalah. Coba kirim pesanmu lagi ya.",
                     timestamp: new Date().toISOString(),
+                    isError: true,
                 },
             ]);
         } finally {
+            sendingRef.current = false;
             setLoading(false);
         }
     }
@@ -128,17 +164,18 @@ export default function ChatbotWidget() {
     }
 
     function handleReset() {
-        if (loading) return;
+        if (loading || sendingRef.current) return;
         setMessages(createInitialMessages());
         setInput("");
+        setInputError("");
     }
 
     return (
-        <div className="fixed right-5 bottom-5 z-50 flex flex-col items-end">
+        <div className="fixed right-4 bottom-4 z-50 flex flex-col items-end sm:right-5 sm:bottom-5">
             {open && (
                 <section
                     aria-label="Konsultan Karier Careerplace"
-                    className="mb-3 flex h-[32rem] w-[22rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-[#E7E2DE] bg-white shadow-[0_20px_48px_-16px_rgba(24,24,27,0.22)] sm:w-96"
+                    className="mb-3 flex h-[min(32rem,calc(100dvh-6.5rem))] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-[#E7E2DE] bg-white shadow-[0_20px_48px_-16px_rgba(24,24,27,0.22)] sm:w-96"
                 >
                     <header className="flex items-center justify-between border-b border-[#E7E2DE] bg-[#FAF9F7] px-4 py-3">
                         <div className="flex items-center gap-2.5">
@@ -194,10 +231,12 @@ export default function ChatbotWidget() {
                                         className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
                                             isUser
                                                 ? "bg-[#C81E1E] text-white"
-                                                : "border border-[#E7E2DE] bg-white text-[#18181B]"
+                                                : msg.isError
+                                                  ? "border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] text-[#C81E1E]"
+                                                  : "border border-[#E7E2DE] bg-white text-[#18181B]"
                                         }`}
                                     >
-                                        <p className="whitespace-pre-line">
+                                        <p className="whitespace-pre-line break-words">
                                             {msg.text}
                                         </p>
                                     </div>
@@ -225,12 +264,35 @@ export default function ChatbotWidget() {
                                 <button
                                     key={question}
                                     type="button"
+                                    disabled={loading}
                                     onClick={() => void sendMessage(question)}
-                                    className="rounded-full border border-[#E7E2DE] bg-[#FAF9F7] px-2.5 py-1 text-left text-xs font-medium text-[#52525B] transition hover:border-[rgba(200,30,30,0.28)] hover:bg-[#FDF2F2] hover:text-[#C81E1E]"
+                                    className="rounded-full border border-[#E7E2DE] bg-[#FAF9F7] px-2.5 py-1 text-left text-xs font-medium text-[#52525B] transition hover:border-[rgba(200,30,30,0.28)] hover:bg-[#FDF2F2] hover:text-[#C81E1E] disabled:opacity-50"
                                 >
                                     {question}
                                 </button>
                             ))}
+                        </div>
+                    )}
+
+                    {(inputError || input.length >= 400) && (
+                        <div className="flex items-center justify-between gap-2 border-t border-[#E7E2DE] bg-[#FAF9F7] px-3.5 py-1.5 text-[11px]">
+                            <span
+                                role={inputError ? "alert" : undefined}
+                                className="text-[#C81E1E]"
+                            >
+                                {inputError}
+                            </span>
+                            {input.length >= 400 && (
+                                <span
+                                    className={
+                                        input.length >= MAX_INPUT_LENGTH
+                                            ? "font-medium text-[#C81E1E]"
+                                            : "text-[#71717A]"
+                                    }
+                                >
+                                    {input.length}/{MAX_INPUT_LENGTH}
+                                </span>
+                            )}
                         </div>
                     )}
 
@@ -239,9 +301,14 @@ export default function ChatbotWidget() {
                         className="flex items-center gap-2 border-t border-[#E7E2DE] bg-white p-3"
                     >
                         <input
+                            ref={inputRef}
                             type="text"
                             value={input}
-                            onChange={(e) => setInput(e.target.value)}
+                            maxLength={MAX_INPUT_LENGTH}
+                            onChange={(e) => {
+                                setInput(e.target.value);
+                                if (inputError) setInputError("");
+                            }}
                             disabled={loading}
                             placeholder="Ceritakan skill atau tanya soal kerja..."
                             aria-label="Tulis pesan untuk konsultan karier"
@@ -249,8 +316,8 @@ export default function ChatbotWidget() {
                         />
                         <button
                             type="submit"
-                            disabled={loading}
-                            className="btn-primary px-3.5 py-2 text-sm"
+                            disabled={loading || !input.trim()}
+                            className="btn-primary px-3.5 py-2 text-sm disabled:opacity-60"
                         >
                             Kirim
                         </button>

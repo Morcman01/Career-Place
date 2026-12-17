@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import UserAvatar from "@/app/components/UserAvatar";
@@ -8,12 +8,30 @@ import ReviewModal, {
     StarDisplay,
     type ReviewModalTarget,
 } from "@/app/components/ReviewModal";
+import PaymentModal, {
+    type PaymentModalTarget,
+} from "@/app/components/PaymentModal";
 import { getJobTypeLabel } from "@/app/lib/jobs/constants";
-import { formatSalaryRange, formatShortDate } from "@/app/lib/format";
+import {
+    formatRupiah,
+    formatSalaryRange,
+    formatShortDate,
+} from "@/app/lib/format";
 import {
     getPublicProfileDisplayName,
     type MyJobListingItem,
 } from "@/app/lib/dashboard/types";
+import { loadMidtransSnap } from "@/app/lib/payments/snap-loader";
+import type {
+    JobPaymentItem,
+    PaymentsListResponse,
+    SyncPaymentResponse,
+} from "@/app/lib/payments/types";
+import {
+    buildPaymentsByApplication,
+    getPaymentMethodLabel,
+    getPaymentStatusBadge,
+} from "@/app/lib/payments/ui";
 
 function getJobStatusBadge(status: string) {
     if (status === "closed") {
@@ -75,13 +93,26 @@ export default function MyJobsSection() {
     const [loadedKey, setLoadedKey] = useState<number | null>(null);
     const [error, setError] = useState("");
     const [actionError, setActionError] = useState("");
+    const [paymentNotice, setPaymentNotice] = useState("");
     const [jobs, setJobs] = useState<MyJobListingItem[]>([]);
+    const [payments, setPayments] = useState<JobPaymentItem[]>([]);
+    const [paymentReloadCounter, setPaymentReloadCounter] = useState(0);
+    const [snapConfig, setSnapConfig] = useState<{
+        clientKey: string | null;
+        snapScriptUrl: string;
+    } | null>(null);
     const [busyKey, setBusyKey] = useState<string | null>(null);
     const [reviewTarget, setReviewTarget] = useState<ReviewModalTarget | null>(
         null
     );
+    const [paymentTarget, setPaymentTarget] =
+        useState<PaymentModalTarget | null>(null);
 
     const loading = loadedKey !== reloadCounter;
+    const paymentsByApp = useMemo(
+        () => buildPaymentsByApplication(payments),
+        [payments]
+    );
 
     useEffect(() => {
         const controller = new AbortController();
@@ -111,6 +142,181 @@ export default function MyJobsSection() {
 
         return () => controller.abort();
     }, [reloadCounter, router]);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        fetch("/api/payments?role=employer", {
+            signal: controller.signal,
+            cache: "no-store",
+        })
+            .then(async (res) => {
+                if (!res.ok) return;
+                const data = (await res
+                    .json()
+                    .catch(() => null)) as PaymentsListResponse | null;
+                if (!data || controller.signal.aborted) return;
+                setPayments(Array.isArray(data.payments) ? data.payments : []);
+                setSnapConfig({
+                    clientKey: data.clientKey ?? null,
+                    snapScriptUrl: data.snapScriptUrl ?? "",
+                });
+            })
+            .catch(() => {
+                // Abaikan agar daftar lowongan tetap tampil normal
+            });
+
+        return () => controller.abort();
+    }, [reloadCounter, paymentReloadCounter]);
+
+    function upsertPayment(updated: JobPaymentItem) {
+        setPayments((prev) => {
+            const exists = prev.some((item) => item.id === updated.id);
+            if (!exists) return [updated, ...prev];
+            return prev.map((item) =>
+                item.id === updated.id ? updated : item
+            );
+        });
+    }
+
+    async function handleSyncPayment(
+        orderId: string,
+        options?: { preserveError?: string }
+    ) {
+        const preservedError = options?.preserveError ?? "";
+        setActionError(preservedError);
+        setPaymentNotice("");
+        setBusyKey(`pay-sync:${orderId}`);
+        try {
+            const res = await fetch("/api/payments/sync", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ orderId }),
+            });
+            if (res.status === 401) {
+                router.replace("/login");
+                return;
+            }
+            const data = (await res.json().catch(() => ({}))) as Partial<
+                SyncPaymentResponse
+            > & { error?: string };
+            if (!res.ok || !data.payment) {
+                setActionError(
+                    preservedError ||
+                        data.error ||
+                        "Gagal memeriksa status pembayaran."
+                );
+                return;
+            }
+
+            upsertPayment(data.payment);
+            if (data.payment.status === "paid") {
+                setActionError("");
+                setPaymentNotice(
+                    `Pembayaran upah sebesar ${formatRupiah(data.payment.amount)} telah lunas.`
+                );
+            } else if (
+                data.payment.status === "failed" ||
+                data.payment.status === "expired"
+            ) {
+                const badge = getPaymentStatusBadge(data.payment.status);
+                setActionError(
+                    preservedError ||
+                        `Status pembayaran: ${badge.label}. Kamu bisa membuat pembayaran baru lewat Bayar Upah.`
+                );
+            } else if (preservedError) {
+                setActionError(preservedError);
+            } else if (!data.synced) {
+                setPaymentNotice(
+                    "Pembayaran masih menunggu penyelesaian di Midtrans."
+                );
+            } else {
+                const badge = getPaymentStatusBadge(data.payment.status);
+                setPaymentNotice(
+                    `Status pembayaran diperbarui: ${badge.label}.`
+                );
+            }
+        } catch {
+            setActionError(
+                preservedError ||
+                    "Terjadi kesalahan jaringan saat memeriksa status pembayaran."
+            );
+        } finally {
+            setBusyKey(null);
+        }
+    }
+
+    async function handleResumePayment(
+        payment: JobPaymentItem,
+        fallbackTarget: PaymentModalTarget
+    ) {
+        setActionError("");
+        setPaymentNotice("");
+
+        if (
+            payment.snapToken &&
+            snapConfig?.clientKey &&
+            snapConfig?.snapScriptUrl
+        ) {
+            setBusyKey(`pay-resume:${payment.orderId}`);
+            try {
+                const snap = await loadMidtransSnap(
+                    snapConfig.snapScriptUrl,
+                    snapConfig.clientKey
+                );
+                snap.pay(payment.snapToken, {
+                    onSuccess: () => {
+                        void handleSyncPayment(payment.orderId);
+                    },
+                    onPending: () => {
+                        void handleSyncPayment(payment.orderId);
+                    },
+                    onError: () => {
+                        void handleSyncPayment(payment.orderId, {
+                            preserveError:
+                                "Pembayaran gagal diproses. Kamu bisa mencoba lagi atau membuat transaksi baru.",
+                        });
+                    },
+                    onClose: () => {
+                        void handleSyncPayment(payment.orderId);
+                    },
+                });
+                return;
+            } catch {
+                setBusyKey(null);
+                if (payment.snapRedirectUrl) {
+                    const opened = window.open(
+                        payment.snapRedirectUrl,
+                        "_blank",
+                        "noopener,noreferrer"
+                    );
+                    if (opened) {
+                        setPaymentNotice(
+                            "Halaman pembayaran Midtrans dibuka di tab baru. Setelah selesai, klik Cek Status."
+                        );
+                        return;
+                    }
+                }
+                setActionError(
+                    "Gagal membuka jendela Midtrans. Coba klik Bayar Upah untuk membuka ulang."
+                );
+                return;
+            }
+        }
+
+        if (payment.snapRedirectUrl) {
+            window.open(
+                payment.snapRedirectUrl,
+                "_blank",
+                "noopener,noreferrer"
+            );
+            setPaymentNotice(
+                "Halaman pembayaran Midtrans dibuka di tab baru. Setelah selesai, klik Cek Status."
+            );
+            return;
+        }
+
+        setPaymentTarget(fallbackTarget);
+    }
 
     async function handleToggleJobStatus(
         jobId: string,
@@ -239,6 +445,15 @@ export default function MyJobsSection() {
             {actionError && (
                 <div className="rounded-xl border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] p-3.5 text-xs text-[#C81E1E]">
                     {actionError}
+                </div>
+            )}
+
+            {paymentNotice && (
+                <div
+                    role="status"
+                    className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-700"
+                >
+                    {paymentNotice}
                 </div>
             )}
 
@@ -432,6 +647,43 @@ export default function MyJobsSection() {
                                                 const isAppBusy =
                                                     busyKey ===
                                                     `app:${app.applicationId}`;
+                                                const payment =
+                                                    paymentsByApp[
+                                                        app.applicationId
+                                                    ] ?? null;
+                                                const paymentBadge =
+                                                    getPaymentStatusBadge(
+                                                        payment?.status
+                                                    );
+                                                const paymentMethodLabel =
+                                                    getPaymentMethodLabel(
+                                                        payment?.paymentType
+                                                    );
+                                                const isSyncingPayment =
+                                                    payment !== null &&
+                                                    busyKey ===
+                                                        `pay-sync:${payment.orderId}`;
+                                                const isResumingPayment =
+                                                    payment !== null &&
+                                                    busyKey ===
+                                                        `pay-resume:${payment.orderId}`;
+                                                const modalTarget: PaymentModalTarget =
+                                                    {
+                                                        applicationId:
+                                                            app.applicationId,
+                                                        jobTitle: job.title,
+                                                        workerName:
+                                                            applicantName,
+                                                        defaultAmount:
+                                                            job.salaryMin ??
+                                                            job.salaryMax ??
+                                                            100_000,
+                                                        existingPending:
+                                                            payment?.status ===
+                                                            "pending"
+                                                                ? payment
+                                                                : null,
+                                                    };
 
                                                 return (
                                                     <div
@@ -619,6 +871,144 @@ export default function MyJobsSection() {
                                                                 &ldquo;{app.message}&rdquo;
                                                             </p>
                                                         )}
+
+                                                        {app.status ===
+                                                            "accepted" && (
+                                                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-[#E7E2DE] bg-[#FAF8F6] px-3 py-2.5">
+                                                                <div className="space-y-1">
+                                                                    <div className="flex flex-wrap items-center gap-2">
+                                                                        {payment?.status ===
+                                                                        "paid" ? (
+                                                                            <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                                                                Lunas ·{" "}
+                                                                                {formatRupiah(
+                                                                                    payment.amount
+                                                                                )}
+                                                                            </span>
+                                                                        ) : (
+                                                                            <span
+                                                                                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${paymentBadge.className}`}
+                                                                            >
+                                                                                {
+                                                                                    paymentBadge.label
+                                                                                }
+                                                                            </span>
+                                                                        )}
+
+                                                                        {payment &&
+                                                                            payment.status !==
+                                                                                "paid" && (
+                                                                                <span className="text-xs font-semibold text-[#18181B]">
+                                                                                    {formatRupiah(
+                                                                                        payment.amount
+                                                                                    )}
+                                                                                </span>
+                                                                            )}
+                                                                    </div>
+
+                                                                    {payment?.status ===
+                                                                    "paid" ? (
+                                                                        <p className="text-[11px] text-[#52525B]">
+                                                                            {[
+                                                                                "Upah Lunas",
+                                                                                paymentMethodLabel,
+                                                                                formatShortDate(
+                                                                                    payment.paidAt ??
+                                                                                        payment.updatedAt
+                                                                                ),
+                                                                            ]
+                                                                                .filter(
+                                                                                    Boolean
+                                                                                )
+                                                                                .join(
+                                                                                    " · "
+                                                                                )}
+                                                                            {payment.note
+                                                                                ? ` — ${payment.note}`
+                                                                                : ""}
+                                                                        </p>
+                                                                    ) : payment?.note ? (
+                                                                        <p className="text-[11px] text-[#71717A]">
+                                                                            {
+                                                                                payment.note
+                                                                            }
+                                                                        </p>
+                                                                    ) : null}
+                                                                </div>
+
+                                                                {payment?.status !==
+                                                                    "paid" && (
+                                                                    <div className="flex flex-wrap items-center gap-2">
+                                                                        {payment?.status ===
+                                                                            "pending" && (
+                                                                            <>
+                                                                                <button
+                                                                                    type="button"
+                                                                                    disabled={
+                                                                                        busyKey !==
+                                                                                        null
+                                                                                    }
+                                                                                    onClick={() => {
+                                                                                        void handleResumePayment(
+                                                                                            payment,
+                                                                                            modalTarget
+                                                                                        );
+                                                                                    }}
+                                                                                    className="rounded-lg bg-[#C81E1E] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#A31616] disabled:opacity-60"
+                                                                                >
+                                                                                    {isResumingPayment
+                                                                                        ? "Membuka..."
+                                                                                        : "Lanjutkan Bayar"}
+                                                                                </button>
+                                                                                <button
+                                                                                    type="button"
+                                                                                    disabled={
+                                                                                        busyKey !==
+                                                                                        null
+                                                                                    }
+                                                                                    onClick={() => {
+                                                                                        void handleSyncPayment(
+                                                                                            payment.orderId
+                                                                                        );
+                                                                                    }}
+                                                                                    className="rounded-lg border border-[#D6CFC9] bg-white px-2.5 py-1.5 text-xs font-medium text-[#52525B] hover:bg-[#FAF9F7] disabled:opacity-60"
+                                                                                >
+                                                                                    {isSyncingPayment
+                                                                                        ? "Memeriksa..."
+                                                                                        : "Cek Status"}
+                                                                                </button>
+                                                                            </>
+                                                                        )}
+                                                                        <button
+                                                                            type="button"
+                                                                            disabled={
+                                                                                busyKey !==
+                                                                                null
+                                                                            }
+                                                                            onClick={() => {
+                                                                                setActionError(
+                                                                                    ""
+                                                                                );
+                                                                                setPaymentNotice(
+                                                                                    ""
+                                                                                );
+                                                                                setPaymentTarget(
+                                                                                    modalTarget
+                                                                                );
+                                                                            }}
+                                                                            className={
+                                                                                payment?.status ===
+                                                                                "pending"
+                                                                                    ? "rounded-lg border border-[rgba(200,30,30,0.28)] bg-white px-2.5 py-1.5 text-xs font-medium text-[#C81E1E] hover:bg-[#FDF2F2] disabled:opacity-60"
+                                                                                    : "rounded-lg bg-[#C81E1E] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#A31616] disabled:opacity-60"
+                                                                            }
+                                                                        >
+                                                                            Bayar Upah
+                                                                        </button>
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 );
                                             })}
@@ -645,6 +1035,22 @@ export default function MyJobsSection() {
                             ),
                         }))
                     );
+                }}
+            />
+
+            <PaymentModal
+                target={paymentTarget}
+                onClose={() => setPaymentTarget(null)}
+                onPaymentUpdated={(updated) => {
+                    if (updated) {
+                        upsertPayment(updated);
+                        if (updated.status === "paid") {
+                            setPaymentNotice(
+                                `Pembayaran upah sebesar ${formatRupiah(updated.amount)} telah lunas.`
+                            );
+                        }
+                    }
+                    setPaymentReloadCounter((prev) => prev + 1);
                 }}
             />
         </div>

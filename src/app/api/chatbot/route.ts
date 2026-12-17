@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/app/lib/supabase/server";
+import { requireAuthenticatedUser } from "@/app/lib/supabase/auth";
+import { getAccountAccessFailure } from "@/app/lib/auth/require-admin";
 import {
     buildSystemInstruction,
     getFallbackReply,
@@ -8,6 +10,7 @@ import {
 } from "@/app/lib/chatbot/rules";
 
 const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+const GEMINI_TIMEOUT_MS = 15_000;
 
 type GeminiPart = {
     text?: string;
@@ -34,19 +37,30 @@ function extractGeminiText(data: GeminiResponse): string {
 
 export async function POST(request: Request) {
     const supabase = await createClient();
-    const {
-        data: { user },
-    } = await supabase.auth.getUser();
+    const auth = await requireAuthenticatedUser(supabase);
+    if (auth.response) return auth.response;
 
-    if (!user) {
+    const accountFailure = await getAccountAccessFailure(supabase, auth.user.id);
+
+    if (accountFailure?.status === 503) {
         return NextResponse.json(
-            { error: "Kamu harus login terlebih dahulu." },
-            { status: 401 }
+            {
+                error: accountFailure.error,
+                code: "ACCOUNT_STATUS_UNAVAILABLE",
+            },
+            { status: 503 }
+        );
+    }
+
+    if (accountFailure) {
+        return NextResponse.json(
+            { error: "Akunmu sedang diblokir dan tidak dapat menggunakan asisten karier." },
+            { status: 403 }
         );
     }
 
     const body = await request.json().catch(() => null);
-    if (!body || typeof body !== "object") {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
         return NextResponse.json(
             { error: "Format permintaan tidak valid." },
             { status: 400 }
@@ -99,6 +113,8 @@ export async function POST(request: Request) {
                     maxOutputTokens: 1024,
                 },
             }),
+            cache: "no-store",
+            signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
         });
 
         if (!geminiRes.ok) {

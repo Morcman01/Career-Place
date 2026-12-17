@@ -96,10 +96,12 @@ export function sanitizeHistory(rawHistory) {
         return [];
     }
 
-    const filtered = rawHistory
+    const bounded = rawHistory.slice(-MAX_HISTORY_MESSAGES * 3);
+    const filtered = bounded
         .filter(
             (item) =>
                 item &&
+                typeof item === "object" &&
                 (item.sender === "user" || item.sender === "bot") &&
                 typeof item.text === "string" &&
                 item.text.trim().length > 0
@@ -118,10 +120,20 @@ export function sanitizeHistory(rawHistory) {
     for (const entry of filtered) {
         const last = alternating[alternating.length - 1];
         if (last && last.role === entry.role) {
-            last.text = `${last.text}\n${entry.text}`;
+            last.text = `${last.text}\n${entry.text}`.slice(
+                0,
+                MAX_INPUT_LENGTH * 2
+            );
         } else {
             alternating.push(entry);
         }
+    }
+
+    while (
+        alternating.length > 0 &&
+        alternating[alternating.length - 1].role === "user"
+    ) {
+        alternating.pop();
     }
 
     return alternating;

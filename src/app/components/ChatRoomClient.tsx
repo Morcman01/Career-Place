@@ -13,6 +13,8 @@ import type {
     ChatMessageItem,
 } from "@/app/lib/chat/types";
 
+const MAX_MESSAGE_LENGTH = 1000;
+
 type ChatRoomClientProps = {
     initialConversationId?: string;
     embedded?: boolean;
@@ -34,6 +36,9 @@ export default function ChatRoomClient({
         []
     );
     const [activeId, setActiveId] = useState(initialConversationId);
+    const [mobilePane, setMobilePane] = useState<"list" | "chat">(
+        initialConversationId ? "chat" : "list"
+    );
     const [activeDetail, setActiveDetail] =
         useState<ChatConversationDetail | null>(null);
     const [messages, setMessages] = useState<ChatMessageItem[]>([]);
@@ -44,6 +49,7 @@ export default function ChatRoomClient({
     const [messageError, setMessageError] = useState("");
     const [input, setInput] = useState("");
     const [sending, setSending] = useState(false);
+    const sendingRef = useRef(false);
     const bottomRef = useRef<HTMLDivElement | null>(null);
     const prevMessageCountRef = useRef(0);
 
@@ -51,14 +57,19 @@ export default function ChatRoomClient({
         Boolean(activeId) && loadedConversationId !== activeId;
 
     const loadConversations = useCallback(
-        async (silent = false) => {
+        async (silent = false, signal?: AbortSignal) => {
             try {
-                const res = await fetch("/api/chats");
+                const res = await fetch("/api/chats", {
+                    signal,
+                    cache: "no-store",
+                });
+                if (signal?.aborted) return;
                 if (res.status === 401) {
                     router.replace("/login");
                     return;
                 }
                 const data = await res.json().catch(() => ({}));
+                if (signal?.aborted) return;
                 if (!res.ok) {
                     if (!silent) {
                         setListError(
@@ -83,14 +94,20 @@ export default function ChatRoomClient({
                     }
                     return items[0]?.id ?? "";
                 });
-            } catch {
+            } catch (err) {
+                if (
+                    signal?.aborted ||
+                    (err instanceof DOMException && err.name === "AbortError")
+                ) {
+                    return;
+                }
                 if (!silent) {
                     setListError(
                         "Terjadi kesalahan jaringan saat memuat pesan."
                     );
                 }
             } finally {
-                if (!silent) {
+                if (!silent && !signal?.aborted) {
                     setLoadingList(false);
                 }
             }
@@ -99,17 +116,24 @@ export default function ChatRoomClient({
     );
 
     const loadMessages = useCallback(
-        async (conversationId: string, silent = false) => {
+        async (
+            conversationId: string,
+            silent = false,
+            signal?: AbortSignal
+        ) => {
             if (!conversationId) return;
             try {
                 const res = await fetch(
-                    `/api/chats/${conversationId}/messages`
+                    `/api/chats/${conversationId}/messages`,
+                    { signal, cache: "no-store" }
                 );
+                if (signal?.aborted) return;
                 if (res.status === 401) {
                     router.replace("/login");
                     return;
                 }
                 const data = await res.json().catch(() => ({}));
+                if (signal?.aborted) return;
                 if (!res.ok) {
                     if (!silent) {
                         setMessageError(data.error ?? "Gagal memuat isi chat.");
@@ -137,7 +161,13 @@ export default function ChatRoomClient({
                             : item
                     )
                 );
-            } catch {
+            } catch (err) {
+                if (
+                    signal?.aborted ||
+                    (err instanceof DOMException && err.name === "AbortError")
+                ) {
+                    return;
+                }
                 if (!silent) {
                     setMessageError("Koneksi terganggu saat memuat chat.");
                 }
@@ -147,13 +177,15 @@ export default function ChatRoomClient({
     );
 
     useEffect(() => {
+        const controller = new AbortController();
         const initTimer = setTimeout(() => {
-            void loadConversations(false);
+            void loadConversations(false, controller.signal);
         }, 0);
         const timer = setInterval(() => {
-            void loadConversations(true);
+            void loadConversations(true, controller.signal);
         }, 8000);
         return () => {
+            controller.abort();
             clearTimeout(initTimer);
             clearInterval(timer);
         };
@@ -161,14 +193,16 @@ export default function ChatRoomClient({
 
     useEffect(() => {
         if (!activeId) return;
+        const controller = new AbortController();
         prevMessageCountRef.current = 0;
         const initTimer = setTimeout(() => {
-            void loadMessages(activeId, false);
+            void loadMessages(activeId, false, controller.signal);
         }, 0);
         const timer = setInterval(() => {
-            void loadMessages(activeId, true);
+            void loadMessages(activeId, true, controller.signal);
         }, 4000);
         return () => {
+            controller.abort();
             clearTimeout(initTimer);
             clearInterval(timer);
         };
@@ -184,8 +218,14 @@ export default function ChatRoomClient({
     async function handleSend(ev: FormEvent<HTMLFormElement>) {
         ev.preventDefault();
         const content = input.trim();
-        if (!content || !activeId || sending) return;
+        if (!content || !activeId || sending || sendingRef.current) return;
 
+        if (content.length > MAX_MESSAGE_LENGTH) {
+            setMessageError(`Pesan maksimal ${MAX_MESSAGE_LENGTH} karakter.`);
+            return;
+        }
+
+        sendingRef.current = true;
         setSending(true);
         setMessageError("");
         try {
@@ -232,13 +272,24 @@ export default function ChatRoomClient({
         } catch {
             setMessageError("Terjadi kesalahan jaringan saat mengirim pesan.");
         } finally {
+            sendingRef.current = false;
             setSending(false);
         }
     }
 
-    const activeOtherName = getPublicProfileDisplayName(
-        activeDetail?.otherUser ?? null
-    );
+    const activeConversationSummary =
+        conversations.find((item) => item.id === activeId) ?? null;
+    const currentDetail =
+        activeDetail && activeDetail.id === activeId ? activeDetail : null;
+    const headerOtherUser =
+        currentDetail?.otherUser ??
+        activeConversationSummary?.otherUser ??
+        null;
+    const headerJob =
+        currentDetail?.job ?? activeConversationSummary?.job ?? null;
+    const headerRole =
+        currentDetail?.role ?? activeConversationSummary?.role ?? null;
+    const activeOtherName = getPublicProfileDisplayName(headerOtherUser);
 
     const containerHeightClass = embedded
         ? "h-[38rem]"
@@ -300,7 +351,11 @@ export default function ChatRoomClient({
         <div
             className={`grid grid-cols-1 overflow-hidden rounded-2xl border border-[#E7E2DE] bg-white shadow-[0_2px_10px_rgba(24,24,27,0.04)] md:grid-cols-3 ${containerHeightClass}`}
         >
-            <aside className="flex flex-col border-b border-[#E7E2DE] md:border-r md:border-b-0">
+            <aside
+                className={`${
+                    mobilePane === "list" ? "flex" : "hidden"
+                } min-h-0 flex-col border-b border-[#E7E2DE] md:flex md:border-r md:border-b-0`}
+            >
                 <div className="border-b border-[#E7E2DE] bg-[#FAF9F7] px-4 py-3.5">
                     <h2 className="text-sm font-bold text-[#18181B]">
                         Daftar Percakapan
@@ -320,7 +375,11 @@ export default function ChatRoomClient({
                             <button
                                 key={item.id}
                                 type="button"
-                                onClick={() => setActiveId(item.id)}
+                                onClick={() => {
+                                    setActiveId(item.id);
+                                    setMobilePane("chat");
+                                    setMessageError("");
+                                }}
                                 className={`flex w-full items-start gap-3 px-4 py-3.5 text-left transition ${
                                     isSelected
                                         ? "bg-[#FDF2F2]"
@@ -365,23 +424,34 @@ export default function ChatRoomClient({
                 </div>
             </aside>
 
-            <section className="flex min-h-0 flex-col md:col-span-2">
-                {activeDetail ? (
+            <section
+                className={`${
+                    mobilePane === "chat" ? "flex" : "hidden"
+                } min-h-0 flex-col md:col-span-2 md:flex`}
+            >
+                {activeId && (currentDetail || activeConversationSummary) ? (
                     <>
                         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E2DE] bg-white px-4 py-3.5">
-                            <div className="flex min-w-0 items-center gap-3">
+                            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setMobilePane("list")}
+                                    aria-label="Kembali ke daftar percakapan"
+                                    className="rounded-lg border border-[#D6CFC9] bg-white px-2.5 py-1.5 text-xs font-medium text-[#52525B] hover:bg-[#FAF9F7] md:hidden"
+                                >
+                                    ← Daftar
+                                </button>
                                 <UserAvatar
                                     name={activeOtherName}
                                     avatarUrl={
-                                        activeDetail.otherUser?.avatar_url ??
-                                        null
+                                        headerOtherUser?.avatar_url ?? null
                                     }
                                     size="sm"
                                 />
                                 <div className="min-w-0">
-                                    {activeDetail.otherUser ? (
+                                    {headerOtherUser ? (
                                         <Link
-                                            href={`/users/${activeDetail.otherUser.id}`}
+                                            href={`/users/${headerOtherUser.id}`}
                                             className="block truncate text-sm font-bold text-[#18181B] transition hover:text-[#C81E1E]"
                                         >
                                             {activeOtherName}
@@ -392,18 +462,17 @@ export default function ChatRoomClient({
                                         </p>
                                     )}
                                     <p className="truncate text-xs text-[#71717A]">
-                                        {activeDetail.role === "employer"
+                                        {headerRole === "employer"
                                             ? "Pelamar"
                                             : "Pembuat Lowongan"}{" "}
-                                        ·{" "}
-                                        {activeDetail.job?.title ?? "Lowongan"}
+                                        · {headerJob?.title ?? "Lowongan"}
                                     </p>
                                 </div>
                             </div>
 
-                            {activeDetail.job && (
+                            {headerJob && (
                                 <Link
-                                    href={`/jobs/${activeDetail.job.id}`}
+                                    href={`/jobs/${headerJob.id}`}
                                     className="btn-secondary text-xs"
                                 >
                                     Lihat Lowongan
@@ -458,8 +527,25 @@ export default function ChatRoomClient({
                         </div>
 
                         {messageError && (
-                            <div className="border-t border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] px-4 py-2 text-xs font-medium text-[#C81E1E]">
+                            <div
+                                role="alert"
+                                className="border-t border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] px-4 py-2 text-xs font-medium text-[#C81E1E]"
+                            >
                                 {messageError}
+                            </div>
+                        )}
+
+                        {input.length >= 800 && (
+                            <div className="flex justify-end border-t border-[#E7E2DE] bg-[#FAF9F7] px-4 py-1 text-[11px]">
+                                <span
+                                    className={
+                                        input.length >= MAX_MESSAGE_LENGTH
+                                            ? "font-medium text-[#C81E1E]"
+                                            : "text-[#71717A]"
+                                    }
+                                >
+                                    {input.length}/{MAX_MESSAGE_LENGTH}
+                                </span>
                             </div>
                         )}
 
@@ -470,8 +556,11 @@ export default function ChatRoomClient({
                             <input
                                 type="text"
                                 value={input}
-                                maxLength={1000}
-                                onChange={(e) => setInput(e.target.value)}
+                                maxLength={MAX_MESSAGE_LENGTH}
+                                onChange={(e) => {
+                                    setInput(e.target.value);
+                                    if (messageError) setMessageError("");
+                                }}
                                 disabled={sending}
                                 placeholder="Tulis pesan..."
                                 aria-label="Tulis pesan"
@@ -480,7 +569,7 @@ export default function ChatRoomClient({
                             <button
                                 type="submit"
                                 disabled={sending || !input.trim()}
-                                className="btn-primary"
+                                className="btn-primary disabled:opacity-60"
                             >
                                 {sending ? "Mengirim..." : "Kirim"}
                             </button>
