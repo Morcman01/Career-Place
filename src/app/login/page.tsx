@@ -57,9 +57,6 @@ function LoginForm() {
             <header className="site-header static-header">
                 <div className="container nav-wrap">
                     <BrandLogo />
-                    <Link href="/" className="back-link">
-                        ← Kembali ke Loker
-                    </Link>
                 </div>
             </header>
 
