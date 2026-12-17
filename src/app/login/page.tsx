@@ -13,18 +13,28 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
     oauth_missing_code: "Kode autentikasi tidak ditemukan. Silakan coba lagi.",
 };
 
-function LoginForm() {
+function OAuthErrorAlert() {
     const searchParams = useSearchParams();
     const rawOAuthError = searchParams.get("error") ?? "";
     const oauthError = OAUTH_ERROR_MESSAGES[rawOAuthError] ?? "";
 
+    if (!oauthError) {
+        return null;
+    }
+
+    return (
+        <p className="form-error" role="alert">
+            {oauthError}
+        </p>
+    );
+}
+
+export default function LoginPage() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
-
-    const displayError = error ?? oauthError;
 
     async function handleSubmit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -158,11 +168,15 @@ function LoginForm() {
                             </div>
                         </div>
 
-                        {displayError && (
+                        {error ? (
                             <p className="form-error" role="alert">
-                                {displayError}
+                                {error}
                             </p>
-                        )}
+                        ) : error === null ? (
+                            <Suspense fallback={null}>
+                                <OAuthErrorAlert />
+                            </Suspense>
+                        ) : null}
 
                         <button
                             type="submit"
@@ -189,13 +203,5 @@ function LoginForm() {
                 </section>
             </main>
         </div>
-    );
-}
-
-export default function LoginPage() {
-    return (
-        <Suspense fallback={null}>
-            <LoginForm />
-        </Suspense>
     );
 }
