@@ -12,7 +12,9 @@ import { formatLongIsoDate, formatShortDate } from "@/app/lib/format";
 import { MAX_USER_SKILLS, type SkillItem } from "@/app/lib/skills/constants";
 import type { UserProfileDetails } from "@/app/lib/supabase/profile";
 import {
+    BIO_MAX_LENGTH,
     getUsernameChangeCooldown,
+    validateBioInput,
     validateOnboardingProfileInput,
     validateUsernameInput,
 } from "@/app/lib/validation/profile";
@@ -85,6 +87,72 @@ export default function UserProfileView({
     const [formError, setFormError] = useState("");
     const [successMessage, setSuccessMessage] = useState("");
     const [saving, setSaving] = useState(false);
+
+    // Bio edit state
+    const [isEditingBio, setIsEditingBio] = useState(false);
+    const [bioDraft, setBioDraft] = useState(() => initialProfile?.bio ?? "");
+    const [savingBio, setSavingBio] = useState(false);
+    const [bioError, setBioError] = useState("");
+    const [bioSuccess, setBioSuccess] = useState("");
+
+    function handleStartEditBio() {
+        setBioDraft(profile?.bio ?? "");
+        setBioError("");
+        setBioSuccess("");
+        setIsEditingBio(true);
+    }
+
+    function handleCancelEditBio() {
+        setBioDraft(profile?.bio ?? "");
+        setBioError("");
+        setIsEditingBio(false);
+    }
+
+    async function handleSaveBio(ev: FormEvent<HTMLFormElement>) {
+        ev.preventDefault();
+        if (savingBio) return;
+        setBioError("");
+        setBioSuccess("");
+
+        const validation = validateBioInput(bioDraft);
+        if (!validation.ok) {
+            setBioError(validation.error);
+            return;
+        }
+
+        setSavingBio(true);
+        try {
+            const res = await fetch("/api/profile/bio", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ bio: validation.bio }),
+            });
+
+            if (res.status === 401) {
+                router.replace("/login");
+                return;
+            }
+
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                setBioError(data.error ?? "Gagal menyimpan biodata.");
+                setSavingBio(false);
+                return;
+            }
+
+            const savedBio =
+                typeof data.bio === "string" ? data.bio : validation.bio;
+            setProfile((prev) => (prev ? { ...prev, bio: savedBio } : prev));
+            setBioDraft(savedBio);
+            setIsEditingBio(false);
+            setBioSuccess("Biodata berhasil diperbarui.");
+            setSavingBio(false);
+            router.refresh();
+        } catch {
+            setBioError("Terjadi kesalahan jaringan. Silakan coba lagi.");
+            setSavingBio(false);
+        }
+    }
 
     // Skills edit state
     const [isEditingSkills, setIsEditingSkills] = useState(false);
@@ -467,6 +535,11 @@ export default function UserProfileView({
                                             {profile.email}
                                         </p>
                                     )}
+                                    {profile.bio && (
+                                        <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#3F3F46]">
+                                            {profile.bio}
+                                        </p>
+                                    )}
                                     {profile.skills.length > 0 && (
                                         <div
                                             className="mt-2.5 flex flex-wrap justify-center gap-1.5 sm:justify-start"
@@ -509,6 +582,124 @@ export default function UserProfileView({
                                 <p className="mt-3 text-xs text-green-600">
                                     {usernameSuccess}
                                 </p>
+                            )}
+                        </section>
+
+                        {/* Bio / Self-Description Section */}
+                        <section className="rounded-xl border border-[#E7E2DE] bg-white p-6 shadow-sm">
+                            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E2DE] pb-4">
+                                <div>
+                                    <h2 className="text-base font-semibold text-[#18181B]">
+                                        Biodata / Deskripsi Diri
+                                    </h2>
+                                    <p className="text-xs text-[#71717A]">
+                                        Perkenalan singkat yang ditampilkan di
+                                        halaman profilmu untuk pemberi kerja.
+                                    </p>
+                                </div>
+                                {!isEditingBio && (
+                                    <button
+                                        type="button"
+                                        onClick={handleStartEditBio}
+                                        className="rounded-lg border border-[#D6CFC9] bg-white px-3.5 py-2 text-sm font-medium text-[#52525B] hover:bg-[#FAF9F7]"
+                                    >
+                                        {profile.bio
+                                            ? "Ubah Biodata"
+                                            : "Tambah Biodata"}
+                                    </button>
+                                )}
+                            </div>
+
+                            {bioSuccess && (
+                                <div className="mb-4 rounded-lg border border-green-200 bg-green-50 px-3.5 py-2.5 text-sm text-green-700">
+                                    {bioSuccess}
+                                </div>
+                            )}
+
+                            {!isEditingBio ? (
+                                profile.bio ? (
+                                    <p className="whitespace-pre-line text-sm leading-relaxed text-[#3F3F46]">
+                                        {profile.bio}
+                                    </p>
+                                ) : (
+                                    <p className="text-sm text-[#71717A]">
+                                        Belum ada biodata. Tambahkan deskripsi
+                                        singkat tentang pengalaman, minat, atau
+                                        ketersediaan kerjamu.
+                                    </p>
+                                )
+                            ) : (
+                                <form
+                                    onSubmit={handleSaveBio}
+                                    noValidate
+                                    className="space-y-3"
+                                >
+                                    <div className="space-y-1.5">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <label
+                                                htmlFor="profile-bio"
+                                                className="text-sm font-medium text-[#52525B]"
+                                            >
+                                                Tentang dirimu
+                                            </label>
+                                            <span
+                                                className={`text-xs ${
+                                                    bioDraft.length >
+                                                    BIO_MAX_LENGTH
+                                                        ? "font-semibold text-[#C81E1E]"
+                                                        : "text-[#71717A]"
+                                                }`}
+                                            >
+                                                {bioDraft.length}/
+                                                {BIO_MAX_LENGTH}
+                                            </span>
+                                        </div>
+                                        <textarea
+                                            id="profile-bio"
+                                            rows={4}
+                                            maxLength={BIO_MAX_LENGTH}
+                                            value={bioDraft}
+                                            onChange={(e) =>
+                                                setBioDraft(e.target.value)
+                                            }
+                                            placeholder="Ceritakan singkat tentang dirimu, pengalaman kerja, atau jadwal shift yang kamu cari..."
+                                            className={`${inputClass} min-h-[104px] resize-y`}
+                                        />
+                                        <p className="text-xs text-[#71717A]">
+                                            Kosongkan lalu simpan jika ingin
+                                            menghapus biodata.
+                                        </p>
+                                    </div>
+
+                                    {bioError && (
+                                        <p
+                                            className="text-xs text-[#C81E1E]"
+                                            role="alert"
+                                        >
+                                            {bioError}
+                                        </p>
+                                    )}
+
+                                    <div className="flex items-center justify-end gap-2 border-t border-[#E7E2DE] pt-4">
+                                        <button
+                                            type="button"
+                                            onClick={handleCancelEditBio}
+                                            disabled={savingBio}
+                                            className="rounded-lg border border-[#D6CFC9] bg-white px-4 py-2 text-sm font-medium text-[#52525B] hover:bg-[#FAF9F7] disabled:opacity-60"
+                                        >
+                                            Batal
+                                        </button>
+                                        <button
+                                            type="submit"
+                                            disabled={savingBio}
+                                            className="rounded-lg bg-[#C81E1E] px-4 py-2 text-sm font-medium text-white hover:bg-[#A31616] disabled:opacity-60"
+                                        >
+                                            {savingBio
+                                                ? "Menyimpan..."
+                                                : "Simpan Biodata"}
+                                        </button>
+                                    </div>
+                                </form>
                             )}
                         </section>
 

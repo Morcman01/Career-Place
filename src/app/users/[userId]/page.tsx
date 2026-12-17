@@ -86,31 +86,46 @@ export default async function PublicUserProfilePage(props: {
         );
     }
 
-    const [profileRes, jobsRes, reviewsRes, skillsRes] = await Promise.all([
-        supabase
+    const [primaryProfileRes, jobsRes, reviewsRes, skillsRes] =
+        await Promise.all([
+            supabase
+                .from("public_profiles")
+                .select("id, username, full_name, avatar_url, city, bio")
+                .eq("id", userId)
+                .maybeSingle(),
+            supabase
+                .from("job_listings")
+                .select(
+                    "id, title, job_type, salary_min, salary_max, salary_period, city, province, status, created_at"
+                )
+                .eq("employer_id", userId)
+                .eq("status", "open")
+                .order("created_at", { ascending: false })
+                .limit(20),
+            supabase
+                .from("user_reviews")
+                .select(
+                    "id, reviewer_id, reviewee_role, rating, comment, created_at"
+                )
+                .eq("reviewee_id", userId)
+                .order("created_at", { ascending: false })
+                .limit(20),
+            getUserSkills(supabase, userId),
+        ]);
+
+    let targetProfile = primaryProfileRes.data as PublicProfileSummary | null;
+    if (
+        primaryProfileRes.error &&
+        (primaryProfileRes.error.code === "42703" ||
+            primaryProfileRes.error.code === "PGRST204")
+    ) {
+        const fallbackProfileRes = await supabase
             .from("public_profiles")
             .select("id, username, full_name, avatar_url, city")
             .eq("id", userId)
-            .maybeSingle(),
-        supabase
-            .from("job_listings")
-            .select(
-                "id, title, job_type, salary_min, salary_max, salary_period, city, province, status, created_at"
-            )
-            .eq("employer_id", userId)
-            .eq("status", "open")
-            .order("created_at", { ascending: false })
-            .limit(20),
-        supabase
-            .from("user_reviews")
-            .select("id, reviewer_id, reviewee_role, rating, comment, created_at")
-            .eq("reviewee_id", userId)
-            .order("created_at", { ascending: false })
-            .limit(20),
-        getUserSkills(supabase, userId),
-    ]);
-
-    const targetProfile = profileRes.data as PublicProfileSummary | null;
+            .maybeSingle();
+        targetProfile = fallbackProfileRes.data as PublicProfileSummary | null;
+    }
     const isSelf = user.id === userId;
 
     if (!targetProfile) {
@@ -233,6 +248,24 @@ export default async function PublicUserProfilePage(props: {
                             )}
                         </div>
                     </div>
+                </section>
+
+                {/* Bio / Self-Description */}
+                <section className="rounded-xl border border-[#E7E2DE] bg-white p-6 shadow-sm">
+                    <div className="mb-3 flex items-center justify-between border-b border-[#E7E2DE] pb-3">
+                        <h2 className="text-base font-semibold text-[#18181B]">
+                            Biodata / Deskripsi Diri
+                        </h2>
+                    </div>
+                    {targetProfile.bio ? (
+                        <p className="whitespace-pre-line text-sm leading-relaxed text-[#3F3F46]">
+                            {targetProfile.bio}
+                        </p>
+                    ) : (
+                        <p className="text-sm text-[#71717A]">
+                            Pengguna ini belum menambahkan biodata.
+                        </p>
+                    )}
                 </section>
 
                 {/* User Skills */}

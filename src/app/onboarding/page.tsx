@@ -7,7 +7,10 @@ import Antennae from "@/app/components/Antennae";
 import BrandLogo from "@/app/components/BrandLogo";
 import SkillPicker from "@/app/components/SkillPicker";
 import type { SkillItem } from "@/app/lib/skills/constants";
-import { validateOnboardingProfileInput } from "@/app/lib/validation/profile";
+import {
+    BIO_MAX_LENGTH,
+    validateOnboardingProfileInput,
+} from "@/app/lib/validation/profile";
 
 export default function OnboardingPage() {
     const router = useRouter();
@@ -17,6 +20,7 @@ export default function OnboardingPage() {
     const [province, setProvince] = useState("");
     const [city, setCity] = useState("");
     const [phone, setPhone] = useState("");
+    const [bio, setBio] = useState("");
     const [skillsCatalog, setSkillsCatalog] = useState<SkillItem[]>([]);
     const [selectedSkillIds, setSelectedSkillIds] = useState<number[]>([]);
     const [loadingSkills, setLoadingSkills] = useState(true);
@@ -31,6 +35,9 @@ export default function OnboardingPage() {
             .then((data) => {
                 if (typeof data?.fullName === "string" && data.fullName) {
                     setFullName((prev) => prev || data.fullName);
+                }
+                if (typeof data?.bio === "string" && data.bio) {
+                    setBio((prev) => prev || data.bio);
                 }
                 if (Array.isArray(data?.skillsCatalog)) {
                     setSkillsCatalog(data.skillsCatalog as SkillItem[]);
@@ -63,6 +70,7 @@ export default function OnboardingPage() {
             province,
             city,
             phone,
+            bio,
             skillIds: selectedSkillIds,
         });
         if (!validation.ok) {
@@ -231,6 +239,42 @@ export default function OnboardingPage() {
                             />
                             {errors.phone && (
                                 <p className="field-error">{errors.phone}</p>
+                            )}
+                        </div>
+
+                        <div className="field-group">
+                            <div className="flex items-center justify-between gap-2">
+                                <label htmlFor="bio">
+                                    Biodata / Deskripsi Diri{" "}
+                                    <span className="font-normal text-[#71717A]">
+                                        (Opsional)
+                                    </span>
+                                </label>
+                                <span
+                                    className={`text-xs ${
+                                        bio.length > BIO_MAX_LENGTH
+                                            ? "font-semibold text-[#C81E1E]"
+                                            : "text-[#71717A]"
+                                    }`}
+                                >
+                                    {bio.length}/{BIO_MAX_LENGTH}
+                                </span>
+                            </div>
+                            <textarea
+                                id="bio"
+                                rows={3}
+                                maxLength={BIO_MAX_LENGTH}
+                                placeholder="Ceritakan singkat tentang dirimu, pengalaman kerja, atau jadwal shift yang kamu cari..."
+                                value={bio}
+                                onChange={(e) => setBio(e.target.value)}
+                                className="field-input min-h-[88px] resize-y"
+                            />
+                            <p className="field-hint">
+                                Akan ditampilkan di halaman profilmu supaya
+                                pemberi kerja lebih mudah mengenalmu.
+                            </p>
+                            {errors.bio && (
+                                <p className="field-error">{errors.bio}</p>
                             )}
                         </div>
 

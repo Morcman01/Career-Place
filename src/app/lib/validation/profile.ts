@@ -8,6 +8,7 @@ export type OnboardingProfilePayload = {
     province: string;
     city: string;
     phone: string;
+    bio?: string;
     skillIds?: number[];
 };
 
@@ -21,6 +22,29 @@ export const USERNAME_RE = /^[a-zA-Z0-9._-]{3,30}$/;
 export const USERNAME_CHANGE_COOLDOWN_DAYS = 14;
 export const USERNAME_CHANGE_COOLDOWN_MS =
     USERNAME_CHANGE_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
+export const BIO_MAX_LENGTH = 500;
+
+export function validateBioInput(
+    raw: unknown
+): { ok: true; bio: string } | { ok: false; error: string } {
+    if (raw === undefined || raw === null) {
+        return { ok: true, bio: "" };
+    }
+    if (typeof raw !== "string") {
+        return {
+            ok: false,
+            error: "Format biodata tidak valid.",
+        };
+    }
+    const normalized = raw.replace(/\r\n/g, "\n").trim();
+    if (normalized.length > BIO_MAX_LENGTH) {
+        return {
+            ok: false,
+            error: `Biodata / deskripsi diri maksimal ${BIO_MAX_LENGTH} karakter.`,
+        };
+    }
+    return { ok: true, bio: normalized };
+}
 
 export function validateUsernameInput(
     raw: unknown
@@ -126,6 +150,16 @@ export function validateOnboardingProfileInput(
         fieldErrors.phone = "Nomor HP tidak valid. Contoh: 081234567890";
     }
 
+    let bio: string | undefined;
+    if (body && "bio" in body && body.bio !== undefined) {
+        const bioValidation = validateBioInput(body.bio);
+        if (!bioValidation.ok) {
+            fieldErrors.bio = bioValidation.error;
+        } else {
+            bio = bioValidation.bio;
+        }
+    }
+
     let skillIds: number[] | undefined;
     if (body && "skillIds" in body && body.skillIds !== undefined) {
         const skillsValidation = validateSkillIdsInput(body.skillIds);
@@ -149,6 +183,7 @@ export function validateOnboardingProfileInput(
             province,
             city,
             phone,
+            ...(bio !== undefined ? { bio } : {}),
             ...(skillIds !== undefined ? { skillIds } : {}),
         },
     };
