@@ -1,4 +1,5 @@
 import { isValidIsoDate } from "@/app/lib/validation/job";
+import { validateSkillIdsInput } from "@/app/lib/skills/constants";
 
 export type OnboardingProfilePayload = {
     fullName: string;
@@ -7,6 +8,7 @@ export type OnboardingProfilePayload = {
     province: string;
     city: string;
     phone: string;
+    skillIds?: number[];
 };
 
 export type OnboardingProfileValidationResult =
@@ -124,6 +126,16 @@ export function validateOnboardingProfileInput(
         fieldErrors.phone = "Nomor HP tidak valid. Contoh: 081234567890";
     }
 
+    let skillIds: number[] | undefined;
+    if (body && "skillIds" in body && body.skillIds !== undefined) {
+        const skillsValidation = validateSkillIdsInput(body.skillIds);
+        if (!skillsValidation.ok) {
+            fieldErrors.skillIds = skillsValidation.error;
+        } else {
+            skillIds = skillsValidation.skillIds;
+        }
+    }
+
     if (Object.keys(fieldErrors).length > 0) {
         return { ok: false, fieldErrors };
     }
@@ -137,6 +149,7 @@ export function validateOnboardingProfileInput(
             province,
             city,
             phone,
+            ...(skillIds !== undefined ? { skillIds } : {}),
         },
     };
 }

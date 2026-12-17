@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/app/lib/supabase/server";
 import { getAuthenticatedUser } from "@/app/lib/supabase/auth";
 import { getUserProfileDetails } from "@/app/lib/supabase/profile";
+import { getSkillsCatalog } from "@/app/lib/skills/queries";
 import { getCurrentUserModerationState } from "@/app/lib/auth/require-admin";
 import UserProfileView from "@/app/components/UserProfileView";
 
@@ -21,9 +22,10 @@ export default async function ProfilePage() {
         redirect("/login");
     }
 
-    const [{ profile, error }, modState] = await Promise.all([
+    const [{ profile, error }, modState, skillsCatalogRes] = await Promise.all([
         getUserProfileDetails(supabase, user),
         getCurrentUserModerationState(supabase, user.id),
+        getSkillsCatalog(supabase),
     ]);
     if (error || !profile) {
         return (
@@ -42,6 +44,7 @@ export default async function ProfilePage() {
             initialProfile={profile}
             initialError=""
             isStaff={isStaff}
+            skillsCatalog={skillsCatalogRes.skills}
         />
     );
 }

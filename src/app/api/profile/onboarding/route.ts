@@ -3,11 +3,21 @@ import { createClient } from "@/app/lib/supabase/server";
 import { requireAuthenticatedUser } from "@/app/lib/supabase/auth";
 import { invalidateUserProfileCache } from "@/app/lib/supabase/profile";
 import { validateOnboardingProfileInput } from "@/app/lib/validation/profile";
+import {
+    getSkillsCatalog,
+    getUserSkills,
+    replaceUserSkills,
+} from "@/app/lib/skills/queries";
 
 export async function GET() {
     const supabase = await createClient();
     const auth = await requireAuthenticatedUser(supabase);
     if (auth.response) return auth.response;
+
+    const [catalogRes, userSkillsRes] = await Promise.all([
+        getSkillsCatalog(supabase),
+        getUserSkills(supabase, auth.user.id),
+    ]);
 
     const googleName =
         auth.user.user_metadata?.full_name ??
@@ -16,6 +26,8 @@ export async function GET() {
 
     return NextResponse.json({
         fullName: typeof googleName === "string" ? googleName.trim() : "",
+        skillsCatalog: catalogRes.skills,
+        selectedSkillIds: userSkillsRes.skills.map((s) => s.id),
     });
 }
 
@@ -34,7 +46,7 @@ export async function POST(request: Request) {
         );
     }
 
-    const { fullName, birthDate, gender, province, city, phone } =
+    const { fullName, birthDate, gender, province, city, phone, skillIds } =
         validation.data;
 
     const supabase = await createClient();
@@ -69,6 +81,22 @@ export async function POST(request: Request) {
             },
             { status: 403 }
         );
+    }
+
+    if (skillIds !== undefined) {
+        const skillsResult = await replaceUserSkills(supabase, skillIds);
+        if (!skillsResult.ok) {
+            // Optional 0 skills should not block onboarding if migration is not yet applied
+            if (!(skillIds.length === 0 && skillsResult.status === 503)) {
+                return NextResponse.json(
+                    {
+                        error: skillsResult.error,
+                        fieldErrors: { skillIds: skillsResult.error },
+                    },
+                    { status: skillsResult.status }
+                );
+            }
+        }
     }
 
     invalidateUserProfileCache(auth.user.id);

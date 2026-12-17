@@ -4,10 +4,12 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BrandLogo from "@/app/components/BrandLogo";
+import SkillPicker from "@/app/components/SkillPicker";
 import UserAvatar from "@/app/components/UserAvatar";
 import UserProfileMenu from "@/app/components/UserProfileMenu";
 import { prepareAvatarFile } from "@/app/lib/images/avatar";
 import { formatLongIsoDate, formatShortDate } from "@/app/lib/format";
+import { MAX_USER_SKILLS, type SkillItem } from "@/app/lib/skills/constants";
 import type { UserProfileDetails } from "@/app/lib/supabase/profile";
 import {
     getUsernameChangeCooldown,
@@ -19,6 +21,7 @@ type UserProfileViewProps = {
     initialProfile: UserProfileDetails | null;
     initialError: string;
     isStaff?: boolean;
+    skillsCatalog?: SkillItem[];
 };
 
 type ProfileFormState = {
@@ -54,6 +57,7 @@ export default function UserProfileView({
     initialProfile,
     initialError,
     isStaff = false,
+    skillsCatalog = [],
 }: UserProfileViewProps) {
     const router = useRouter();
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -81,6 +85,68 @@ export default function UserProfileView({
     const [formError, setFormError] = useState("");
     const [successMessage, setSuccessMessage] = useState("");
     const [saving, setSaving] = useState(false);
+
+    // Skills edit state
+    const [isEditingSkills, setIsEditingSkills] = useState(false);
+    const [skillDraftIds, setSkillDraftIds] = useState<number[]>(() =>
+        (initialProfile?.skills ?? []).map((s) => s.id)
+    );
+    const [savingSkills, setSavingSkills] = useState(false);
+    const [skillsError, setSkillsError] = useState("");
+    const [skillsSuccess, setSkillsSuccess] = useState("");
+
+    function handleStartEditSkills() {
+        setSkillDraftIds((profile?.skills ?? []).map((s) => s.id));
+        setSkillsError("");
+        setSkillsSuccess("");
+        setIsEditingSkills(true);
+    }
+
+    function handleCancelEditSkills() {
+        setSkillDraftIds((profile?.skills ?? []).map((s) => s.id));
+        setSkillsError("");
+        setIsEditingSkills(false);
+    }
+
+    async function handleSaveSkills() {
+        if (savingSkills) return;
+        setSkillsError("");
+        setSkillsSuccess("");
+        setSavingSkills(true);
+
+        try {
+            const res = await fetch("/api/profile/skills", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ skillIds: skillDraftIds }),
+            });
+
+            if (res.status === 401) {
+                router.replace("/login");
+                return;
+            }
+
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                setSkillsError(data.error ?? "Gagal menyimpan keahlian.");
+                setSavingSkills(false);
+                return;
+            }
+
+            const nextSkills: SkillItem[] = Array.isArray(data.skills)
+                ? data.skills
+                : [];
+            setProfile((prev) => (prev ? { ...prev, skills: nextSkills } : prev));
+            setSkillDraftIds(nextSkills.map((s) => s.id));
+            setIsEditingSkills(false);
+            setSkillsSuccess("Daftar keahlian berhasil diperbarui.");
+            setSavingSkills(false);
+            router.refresh();
+        } catch {
+            setSkillsError("Terjadi kesalahan jaringan. Silakan coba lagi.");
+            setSavingSkills(false);
+        }
+    }
 
     function handleStartEdit() {
         setForm(toFormState(profile));
@@ -401,6 +467,21 @@ export default function UserProfileView({
                                             {profile.email}
                                         </p>
                                     )}
+                                    {profile.skills.length > 0 && (
+                                        <div
+                                            className="mt-2.5 flex flex-wrap justify-center gap-1.5 sm:justify-start"
+                                            aria-label="Keahlian pengguna"
+                                        >
+                                            {profile.skills.map((skill) => (
+                                                <span
+                                                    key={skill.id}
+                                                    className="inline-flex items-center rounded-full border border-[rgba(200,30,30,0.22)] bg-[#FDF2F2] px-2.5 py-0.5 text-[11px] font-medium text-[#C81E1E]"
+                                                >
+                                                    {skill.name}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
                                     {!usernameCooldown.canChange && (
                                         <p className="mt-1.5 text-xs text-amber-700">
                                             Username dapat diubah kembali pada{" "}
@@ -707,6 +788,92 @@ export default function UserProfileView({
                                         </button>
                                     </div>
                                 </form>
+                            )}
+                        </section>
+
+                        {/* Skills Section */}
+                        <section className="rounded-xl border border-[#E7E2DE] bg-white p-6 shadow-sm">
+                            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E2DE] pb-4">
+                                <div>
+                                    <h2 className="text-base font-semibold text-[#18181B]">
+                                        Keahlian ({profile.skills.length}/
+                                        {MAX_USER_SKILLS})
+                                    </h2>
+                                    <p className="text-xs text-[#71717A]">
+                                        Keahlian yang ditampilkan di profilmu
+                                        agar pemberi kerja mudah mengenal
+                                        kemampuanmu.
+                                    </p>
+                                </div>
+                                {!isEditingSkills && (
+                                    <button
+                                        type="button"
+                                        onClick={handleStartEditSkills}
+                                        className="rounded-lg border border-[#D6CFC9] bg-white px-3.5 py-2 text-sm font-medium text-[#52525B] hover:bg-[#FAF9F7]"
+                                    >
+                                        {profile.skills.length > 0
+                                            ? "Ubah Keahlian"
+                                            : "Tambah Keahlian"}
+                                    </button>
+                                )}
+                            </div>
+
+                            {skillsSuccess && (
+                                <div className="mb-4 rounded-lg border border-green-200 bg-green-50 px-3.5 py-2.5 text-sm text-green-700">
+                                    {skillsSuccess}
+                                </div>
+                            )}
+
+                            {!isEditingSkills ? (
+                                profile.skills.length === 0 ? (
+                                    <p className="text-sm text-[#71717A]">
+                                        Belum ada keahlian yang dipilih. Kamu
+                                        bisa menambahkan hingga{" "}
+                                        {MAX_USER_SKILLS} keahlian.
+                                    </p>
+                                ) : (
+                                    <div className="flex flex-wrap gap-2">
+                                        {profile.skills.map((skill) => (
+                                            <span
+                                                key={skill.id}
+                                                title={skill.category}
+                                                className="inline-flex items-center rounded-full border border-[rgba(200,30,30,0.28)] bg-[#FDF2F2] px-3 py-1 text-xs font-medium text-[#C81E1E]"
+                                            >
+                                                {skill.name}
+                                            </span>
+                                        ))}
+                                    </div>
+                                )
+                            ) : (
+                                <div className="space-y-4">
+                                    <SkillPicker
+                                        catalog={skillsCatalog}
+                                        selectedIds={skillDraftIds}
+                                        onChange={setSkillDraftIds}
+                                        disabled={savingSkills}
+                                        error={skillsError}
+                                    />
+                                    <div className="flex items-center justify-end gap-2 border-t border-[#E7E2DE] pt-4">
+                                        <button
+                                            type="button"
+                                            onClick={handleCancelEditSkills}
+                                            disabled={savingSkills}
+                                            className="rounded-lg border border-[#D6CFC9] bg-white px-4 py-2 text-sm font-medium text-[#52525B] hover:bg-[#FAF9F7] disabled:opacity-60"
+                                        >
+                                            Batal
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={handleSaveSkills}
+                                            disabled={savingSkills}
+                                            className="rounded-lg bg-[#C81E1E] px-4 py-2 text-sm font-medium text-white hover:bg-[#A31616] disabled:opacity-60"
+                                        >
+                                            {savingSkills
+                                                ? "Menyimpan..."
+                                                : "Simpan Keahlian"}
+                                        </button>
+                                    </div>
+                                </div>
                             )}
                         </section>
 
