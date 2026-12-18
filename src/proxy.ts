@@ -3,15 +3,21 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getAuthenticatedUser } from "@/app/lib/supabase/auth";
 import { checkUserProfileCompleted } from "@/app/lib/supabase/profile";
 import { getAccountAccessFailure } from "@/app/lib/auth/require-admin";
+import {
+    RECOVERY_COOKIE_NAME,
+    clearRecoveryCookie,
+    verifyRecoveryCookieValue,
+} from "@/app/lib/auth/password-reset";
 
 function redirectTo(
     request: NextRequest,
     response: NextResponse,
-    path: string
+    path: string,
+    search = ""
 ) {
     const url = request.nextUrl.clone();
     url.pathname = path;
-    url.search = "";
+    url.search = search;
     const redirect = NextResponse.redirect(url);
     response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
     return redirect;
@@ -46,8 +52,11 @@ export async function proxy(request: NextRequest) {
 
     const { user, transientError } = await getAuthenticatedUser(supabase);
 
+    const isForgotPasswordPage = pathname.startsWith("/forgot-password");
     const isAuthPage =
-        pathname.startsWith("/login") || pathname.startsWith("/register");
+        pathname.startsWith("/login") ||
+        pathname.startsWith("/register") ||
+        isForgotPasswordPage;
     const isOnboarding = pathname.startsWith("/onboarding");
     const isBannedPage = pathname.startsWith("/banned");
 
@@ -55,6 +64,39 @@ export async function proxy(request: NextRequest) {
         if (transientError) return new Response("Layanan autentikasi sementara tidak tersedia.", { status: 503 });
         if (isAuthPage) return response;
         return redirectTo(request, response, "/login");
+    }
+
+    // Lock OTP password-recovery sessions exclusively to /forgot-password until completed or cancelled
+    const rawRecoveryCookie = request.cookies.get(RECOVERY_COOKIE_NAME)?.value;
+    if (rawRecoveryCookie) {
+        const recoveryState =
+            await verifyRecoveryCookieValue(rawRecoveryCookie);
+
+        if (
+            recoveryState.status === "valid" &&
+            recoveryState.userId === user.id
+        ) {
+            if (isForgotPasswordPage) {
+                return response;
+            }
+            return redirectTo(request, response, "/forgot-password");
+        }
+
+        if (
+            recoveryState.status === "expired" &&
+            recoveryState.userId === user.id
+        ) {
+            await supabase.auth.signOut().catch(() => null);
+            clearRecoveryCookie(response);
+            return redirectTo(
+                request,
+                response,
+                "/forgot-password",
+                "?expired=1"
+            );
+        }
+
+        clearRecoveryCookie(response);
     }
 
     const accountFailure = await getAccountAccessFailure(supabase, user.id);

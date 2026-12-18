@@ -9,6 +9,7 @@ export default function robots(): MetadataRoute.Robots {
                 "/api/",
                 "/admin/",
                 "/onboarding",
+                "/forgot-password",
                 "/banned",
                 "/messages",
                 "/profile",

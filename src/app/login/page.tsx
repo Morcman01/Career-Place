@@ -13,20 +13,35 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
     oauth_missing_code: "Kode autentikasi tidak ditemukan. Silakan coba lagi.",
 };
 
-function OAuthErrorAlert() {
+const AUTH_INFO_MESSAGES: Record<string, string> = {
+    success:
+        "Kata sandi berhasil diperbarui. Silakan masuk dengan kata sandi barumu.",
+};
+
+function AuthQueryAlerts() {
     const searchParams = useSearchParams();
     const rawOAuthError = searchParams.get("error") ?? "";
     const oauthError = OAUTH_ERROR_MESSAGES[rawOAuthError] ?? "";
+    const rawReset = searchParams.get("reset") ?? "";
+    const resetInfo = AUTH_INFO_MESSAGES[rawReset] ?? "";
 
-    if (!oauthError) {
-        return null;
+    if (oauthError) {
+        return (
+            <p className="form-error" role="alert">
+                {oauthError}
+            </p>
+        );
     }
 
-    return (
-        <p className="form-error" role="alert">
-            {oauthError}
-        </p>
-    );
+    if (resetInfo) {
+        return (
+            <p className="form-info" role="status">
+                {resetInfo}
+            </p>
+        );
+    }
+
+    return null;
 }
 
 export default function LoginPage() {
@@ -100,7 +115,15 @@ export default function LoginPage() {
                         </div>
 
                         <div className="field-group">
-                            <label htmlFor="password">Kata Sandi</label>
+                            <div className="field-label-row">
+                                <label htmlFor="password">Kata Sandi</label>
+                                <Link
+                                    href="/forgot-password"
+                                    className="field-link"
+                                >
+                                    Lupa kata sandi?
+                                </Link>
+                            </div>
                             <div className="input-wrap">
                                 <input
                                     id="password"
@@ -174,7 +197,7 @@ export default function LoginPage() {
                             </p>
                         ) : error === null ? (
                             <Suspense fallback={null}>
-                                <OAuthErrorAlert />
+                                <AuthQueryAlerts />
                             </Suspense>
                         ) : null}
 
