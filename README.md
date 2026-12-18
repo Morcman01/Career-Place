@@ -255,14 +255,50 @@ npm run build
 
 ## Screenshot
 
-| No | Halaman | Berkas |
-| - | - | - |
-| 1 | Daftar | `![Halaman Register](docs/screenshot/01-register.png)` |
-| 2 | Masuk | `![Halaman Login](docs/screenshot/02-login.png)` |
-| 3 | Onboarding | `![Halaman Onboarding](docs/screenshot/03-onboarding.png)` |
-| 4 | Beranda | `![Halaman Beranda](docs/screenshot/04-home.png)` |
-| 5 | Detail lowongan | `![Halaman Job Detail](docs/screenshot/05-job-detail.png)` |
-| 6 | Pasang lowongan | `![Halaman Create Job](docs/screenshot/06-create-job.png)` |
-| 7 | Profil | `![Halaman Profile](docs/screenshot/07-profile.png)` |
-| 8 | Dashboard admin | `![Halaman Admin](docs/screenshot/08-admin.png)` |
-| 9 | Tampilan di HP | `![Halaman Mobile](docs/screenshot/09-mobile.png)` |
+    | No | Halaman | Berkas |
+    | - | - | - |
+    | 1 | Daftar | [`docs/screenshot/01-register.png`](docs/screenshot/01-register.png) |
+    | 2 | Masuk | [`docs/screenshot/02-login.png`](docs/screenshot/02-login.png) |
+    | 3 | Onboarding | [`docs/screenshot/03-onboarding.png`](docs/screenshot/03-onboarding.png) |
+    | 4 | Beranda | [`docs/screenshot/04-home.png`](docs/screenshot/04-home.png) |
+    | 5 | Detail lowongan | [`docs/screenshot/05-job-detail.png`](docs/screenshot/05-job-detail.png) |
+    | 6 | Pasang lowongan | [`docs/screenshot/06-create-job.png`](docs/screenshot/06-create-job.png) |
+    | 7 | Profil | [`docs/screenshot/07-profile.png`](docs/screenshot/07-profile.png) |
+    | 8 | Dashboard admin | [`docs/screenshot/08-admin.png`](docs/screenshot/08-admin.png) |
+    | 9 | Tampilan di HP | [`docs/screenshot/09-mobile.png`](docs/screenshot/09-mobile.png) |
+
+    ### 1. Daftar
+
+    ![Halaman Daftar](docs/screenshot/01-register.png)
+
+    ### 2. Masuk
+
+    ![Halaman Masuk](docs/screenshot/02-login.png)
+
+    ### 3. Onboarding
+
+    ![Halaman Onboarding](docs/screenshot/03-onboarding.png)
+
+    ### 4. Beranda
+
+    ![Halaman Beranda](docs/screenshot/04-home.png)
+
+    ### 5. Detail Lowongan
+
+    ![Halaman Detail Lowongan](docs/screenshot/05-job-detail.png)
+
+    ### 6. Pasang Lowongan
+
+    ![Halaman Pasang Lowongan](docs/screenshot/06-create-job.png)
+
+    ### 7. Profil
+
+    ![Halaman Profil](docs/screenshot/07-profile.png)
+
+    ### 8. Dashboard Admin
+
+    ![Halaman Dashboard Admin](docs/screenshot/08-admin.png)
+
+    ### 9. Tampilan di HP
+
+    <img src="docs/screenshot/09-mobile.png" alt="Tampilan di HP" width="320" />
