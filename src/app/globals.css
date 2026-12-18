@@ -325,7 +325,7 @@
     border-color 0.16s ease;
 }
 
-.btn-secondary:hover {
+.btn-secondary:hover:not(:disabled) {
   border-color: var(--red-border);
   color: var(--red);
   background: var(--red-tint);
@@ -338,7 +338,10 @@
 }
 
 .btn-secondary:disabled {
-  opacity: 0.6;
+  opacity: 0.55;
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  border-color: var(--border);
   cursor: not-allowed;
 }
 

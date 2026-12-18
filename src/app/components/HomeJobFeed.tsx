@@ -698,6 +698,10 @@ export default function HomeJobFeed({
                                 <JobFilterDropdown
                                     categories={categories}
                                     filters={filters}
+                                    disabled={
+                                        !savedOnly &&
+                                        activeTab === "rekomendasi"
+                                    }
                                     onApply={(nextFilters) =>
                                         setFilters({
                                             ...nextFilters,

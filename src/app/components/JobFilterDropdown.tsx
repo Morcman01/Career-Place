@@ -43,6 +43,7 @@ type JobFilterDropdownProps = {
   onApply: (next: JobFilters) => void;
   onReset: () => void;
   locationLabel?: string;
+  disabled?: boolean;
 };
 
 export default function JobFilterDropdown({
@@ -51,16 +52,18 @@ export default function JobFilterDropdown({
   onApply,
   onReset,
   locationLabel,
+  disabled = false,
 }: JobFilterDropdownProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<JobFilters>(filters);
   const [validationError, setValidationError] = useState("");
   const containerRef = useRef<HTMLDivElement>(null);
 
+  const isOpen = open && !disabled;
   const activeCount = countActiveFilters(filters);
 
   useEffect(() => {
-    if (!open) return;
+    if (!isOpen) return;
     function handleClickOutside(event: MouseEvent) {
       if (
         containerRef.current &&
@@ -80,10 +83,11 @@ export default function JobFilterDropdown({
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [open]);
+  }, [isOpen]);
 
   function handleToggle() {
-    if (!open) {
+    if (disabled) return;
+    if (!isOpen) {
       setDraft(filters);
       setValidationError("");
     }
@@ -128,8 +132,17 @@ export default function JobFilterDropdown({
       <button
         type="button"
         onClick={handleToggle}
-        aria-expanded={open}
-        className={`btn-secondary${activeCount > 0 ? " has-filters" : ""}`}
+        disabled={disabled}
+        aria-disabled={disabled}
+        aria-expanded={isOpen}
+        title={
+          disabled
+            ? "Filter tidak tersedia pada tab Rekomendasi Untukmu"
+            : undefined
+        }
+        className={`btn-secondary${
+          !disabled && activeCount > 0 ? " has-filters" : ""
+        }`}
       >
         <svg
           width="15"
@@ -146,10 +159,12 @@ export default function JobFilterDropdown({
           />
         </svg>
         <span>Filter</span>
-        {activeCount > 0 && <span className="saved-badge">{activeCount}</span>}
+        {!disabled && activeCount > 0 && (
+          <span className="saved-badge">{activeCount}</span>
+        )}
       </button>
 
-      {open && (
+      {isOpen && (
         <div className="filter-panel open" role="dialog" aria-label="Filter lowongan">
           <div className="filter-panel-head">
             <h3>Pengaturan Filter Lowongan</h3>
