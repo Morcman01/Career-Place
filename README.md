@@ -257,110 +257,16 @@ npm run build
 
 | No | Halaman | Berkas |
 | - | - | - |
-| 1 | Daftar | `01-register.png` |
-| 2 | Masuk | `02-login.png` |
-| 3 | Onboarding | `03-onboarding.png` |
-| 4 | Beranda | `04-home.png` |
-| 5 | Detail lowongan | `05-job-detail.png` |
-| 6 | Pasang lowongan | `06-create-job.png` |
-| 7 | Profil | `07-profile.png` |
-| 8 | Dashboard admin | `08-admin.png` |
-| 9 | Tampilan di HP | `09-mobile.png` |
-
-
-1. Register
-
-
-
-
-
-
-
-
-
-2. Login
-
-
-
-
-
-
-
-
-
-3. Onboarding
-
-
-
-
-
-
-
-
-
-4. Beranda
-
-
-
-
-
-
-
-
-
-5. Detail Kerja
-
-
-
-
-
-
-
-
-
-6.  Pasang Lowongan
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-7. Profil
-
-
-
-
-
-
-
-
-
-8. Admin
-
-
-
-
-
-
-
-
-
-9. Mobile
-
-
-
+| 1 | Daftar | `docs/screenshot/01-register.png` |
+| 2 | Masuk | `docs/screenshot/02-login.png` |
+| 3 | Onboarding | `docs/screenshot/03-onboarding.png` |
+| 4 | Beranda | `docs/screenshot/04-home.png` |
+| 5 | Detail lowongan | `docs/screenshot/05-job-detail.png` |
+| 6 | Pasang lowongan | `docs/screenshot/06-create-job.png` |
+| 7 | Profil | `docs/screenshot/07-profile.png` |
+| 8 | Dashboard admin | `docs/screenshot/08-admin.png` |
+| 9 | Tampilan di HP | `docs/screenshot/09-mobile.png` |
+
+
+
+9. M
