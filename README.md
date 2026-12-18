@@ -266,7 +266,3 @@ npm run build
 | 7 | Profil | `docs/screenshot/07-profile.png` |
 | 8 | Dashboard admin | `docs/screenshot/08-admin.png` |
 | 9 | Tampilan di HP | `docs/screenshot/09-mobile.png` |
-
-
-
-9. M
